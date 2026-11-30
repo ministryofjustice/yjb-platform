@@ -1,6 +1,6 @@
 # Data-sync user flow: sequence diagram
 
-The user flow from the slide "The recommendation we're taking forward" [DSYNC p1], drawn as a sequence diagram with every API call shown. The slide leaves some calls out for brevity [User 2026-11-26]. This diagram adds them, using the routes in `../swagger.yaml` and `proposed-transfer-api.yaml`.
+The user flow from the slide "The recommendation we're taking forward" [DSYNC p1], drawn as a sequence diagram with every API call shown. The slide leaves some calls out for brevity [User 2026-11-26]. This diagram adds them, using the routes in `swagger.yaml` and `claude-exploration/proposed-transfer-api.yaml`.
 
 Written 2026-11-26. Revised 2026-11-27 [User 2026-11-27].
 
@@ -16,7 +16,7 @@ Also exported as `data-sync-sequence.png` and `data-sync-sequence.svg`, made wit
   - **SE update** (`SEUpdate`): the SE's Stage
   - **YJS update** (`YJSUpdate`): the YJS's second Stage, open while the SE works on its update
   - **YJS Review** (`YJSReview`): the YJS's Review Stage
-- **`…/stages/X`** is short for `/children/{ypid}/stages/X`.
+- **`…/stages/X`** is short for `/children/{ypid}/assetplus/stages/X`.
 - **The thick double-headed arrow** is the Placement user working in the new YJP's web interface, not an API call. Its detail is omitted, as on the slide.
 - **Headers:** every `PATCH` and `PUT` sends `If-Match` with the Stage's current `ETag` and an `Idempotency-Key`, and every response gives the new `ETag` [swagger.yaml L402–443, L453–527]. They're left out of the arrows to keep them short.
 
@@ -47,7 +47,7 @@ sequenceDiagram
     YJS->>P: POST /children (MinimalChild)
     Note over P: Creates AssetPlus record in central store,<br/>including de-doop process
     P-->>YJS: 200 ypid
-    YJS->>P: POST /children/{ypid}/stages<br/>(child, stage_type, case_type, schema_version)
+    YJS->>P: POST /children/{ypid}/assetplus/stages<br/>(child, stage_type, case_type, schema_version)
     P-->>YJS: 201 stageid InitialYJS, ETag
 
     rect rgba(141,16,14,0.1)
@@ -66,7 +66,7 @@ sequenceDiagram
     PS<<->>P: Updates data in new YJP (based on imported AssetPlus),<br/>then makes Placement decision (recorded in new YJP#59; detail omitted)
 
     %% The SE and the YJS both start Stages
-    SE->>P: GET /children/{ypid}
+    SE->>P: GET /children/{ypid}/assetplus
     P-->>SE: 200 full AssetPlus data packet
     SE->>P: POST …/stages
     P-->>SE: 201 stageid SEUpdate, ETag
@@ -133,7 +133,7 @@ sequenceDiagram
 
     %% The YJS rebases its update and completes it
     rect rgba(141,16,14,0.1)
-        YJS->>P: GET /children/{ypid}/stages
+        YJS->>P: GET /children/{ypid}/assetplus/stages
         P-->>YJS: 200 [InitialYJS, SEUpdate, YJSReview]
         Note over YJS: Rebases open YJS update onto SE update and YJS Review
         YJS->>P: PATCH …/stages/YJSUpdate (based_on: YJSReview)
@@ -147,7 +147,7 @@ sequenceDiagram
 
 ## How this differs from the slide
 
-1. **Calls the slide leaves out** are shown: `POST /children` to create the record, the SE's `GET /children/{ypid}`, viewing the Stage and its changes before deciding, and `POST …/reviews` for the decision [User 2026-11-26; swagger.yaml L111; proposed-transfer-api.yaml L375–463].
+1. **Calls the slide leaves out** are shown: `POST /children` to create the record, the SE's `GET /children/{ypid}/assetplus`, viewing the Stage and its changes before deciding, and `POST …/reviews` for the decision [User 2026-11-26; swagger.yaml L111; proposed-transfer-api.yaml L375–463].
 2. **The SE hears about the YJS's edits before completing, not after.** The slide shows the notice after the SE completes its Stage. The `PUT` response carries no `Notification` [User 2026-11-24], so the notice comes back on the SE's last `PATCH` before sign-off.
 3. **The refused `PUT` (step 30)** shows the platform's blocking rule in action [User 2026-11-26; swagger.yaml L453–527]. ⚠️ Speculation: in practice a CMS would probably check `GET /reviews` first and not send that `PUT`.
 4. ~~**The SE is told its Stage was accepted** (`review.accepted`), which AP02 requires [AP02 L887 SE014]. The slide doesn't show this.~~ **Removed 2026-11-27:** not important for this diagram [User 2026-11-27]. AP02 still requires the notice [AP02 L887 SE014], and the design still sends it.
@@ -156,8 +156,9 @@ sequenceDiagram
 
 ## Decisions this diagram relies on
 
-- **Notifications** on `PATCH` are sent when the other party's partial Stage is new to the caller, or has been saved since the caller was last told about it [User 2026-11-26]. Made through `api-patch-006-notifications-review-stage.patch` [swagger.yaml L402–404, L428].
-- **A Review Stage may be open alongside another partial Stage** of the same organisation, as an exception to one partial Stage per organisation [User 2026-11-26; User 2026-11-23 Q28]. Made through `api-patch-006-notifications-review-stage.patch` [swagger.yaml L284]. ⚠️ Whether the Stage type is always "Review" is still to be confirmed (Q27).
+- **Notifications** on `PATCH` are sent when the other party's partial Stage is new to the caller, or has been saved since the caller was last told about it [User 2026-11-26]. Made through `claude-exploration/api-patch-006-notifications-review-stage.patch` [swagger.yaml L402–404, L428].
+- **A Review Stage may be open alongside another partial Stage** of the same organisation, as an exception to one partial Stage per organisation [User 2026-11-26; User 2026-11-23 Q28]. Made through `claude-exploration/api-patch-006-notifications-review-stage.patch` [swagger.yaml L284]. ⚠️ Whether the Stage type is always "Review" is still to be confirmed (Q27).
 - **The Review Stage is part of accepting.** It's opened before the accept decision is recorded, in the same step of the flow [User 2026-11-27].
-- **`POST …/stages` returns `201 Created` with the new Stage's first `ETag`**, so the first `PATCH` can send `If-Match` without fetching the Stage first [User 2026-11-27]. Made through `api-patch-007-create-stage-etag.patch` [swagger.yaml L318–337].
+- **`POST …/stages` returns `201 Created` with the new Stage's first `ETag`**, so the first `PATCH` can send `If-Match` without fetching the Stage first [User 2026-11-27]. Made through `claude-exploration/api-patch-007-create-stage-etag.patch` [swagger.yaml L318–337].
+- **The child and Stage routes sit under `/children/{ypid}/assetplus`** [User 2026-11-30]. Made through `claude-exploration/api-patch-008-assetplus-path.patch` [swagger.yaml L217, L243, L365].
 - **Placement** is kept as simple as on the slide: the transfer calls are left out [User 2026-11-26].

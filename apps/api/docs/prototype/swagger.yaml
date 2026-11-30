@@ -214,7 +214,7 @@ paths:
         '500':
           $ref: "#/components/responses/ServerError"
 
-  /children/{ypid}:
+  /children/{ypid}/assetplus:
     get:
       operationId: getChild
       summary: Fetch the full AssetPlus data packet for the specified child
@@ -240,7 +240,7 @@ paths:
         '500':
           $ref: "#/components/responses/ServerError"
 
-  /children/{ypid}/stages:
+  /children/{ypid}/assetplus/stages:
     parameters:
       - $ref: "#/components/parameters/ypidParameter"
     get:
@@ -324,7 +324,7 @@ paths:
             ETag:
               $ref: "#/components/headers/ETag"
             Location:
-              description: The URI of the new Stage, `/children/{ypid}/stages/{stageid}`.
+              description: The URI of the new Stage, `/children/{ypid}/assetplus/stages/{stageid}`.
               schema:
                 type: string
                 format: uri
@@ -362,7 +362,7 @@ paths:
         '500':
           $ref: "#/components/responses/ServerError"
 
-  /children/{ypid}/stages/{stageid}:
+  /children/{ypid}/assetplus/stages/{stageid}:
     parameters:
       - $ref: "#/components/parameters/ypidParameter"
       - $ref: "#/components/parameters/stageidParameter"

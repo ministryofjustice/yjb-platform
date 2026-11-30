@@ -1,0 +1,67 @@
+Insert `/assetplus` after `/children/{ypid}` in the child and Stage
+routes of apps/api/docs/prototype/swagger.yaml
+
+Generated on 2026-11-30, against the swagger.yaml committed in b710076.
+Apply from the repository root:
+
+  git apply apps/api/docs/prototype/claude-exploration/api-patch-008-assetplus-path.patch
+
+The user asked for this on 2026-11-30, and approved the resulting paths:
+
+  GET    /children                                     findChildren    (unchanged)
+  POST   /children                                     createChild     (unchanged)
+  POST   /children/search                              searchChildren  (unchanged)
+  GET    /children/{ypid}/assetplus                    getChild
+  GET    /children/{ypid}/assetplus/stages             listStages
+  POST   /children/{ypid}/assetplus/stages             createStage
+  GET    /children/{ypid}/assetplus/stages/{stageid}   getStage
+  PATCH  /children/{ypid}/assetplus/stages/{stageid}   updateStage
+  PUT    /children/{ypid}/assetplus/stages/{stageid}   completeStage
+  DELETE /children/{ypid}/assetplus/stages/{stageid}   cancelStage
+
+There is no plain `GET /children/{ypid}` after this patch. The
+`Location` header description on `createStage` is updated to match.
+
+Not changed by this patch: the routes in
+`claude-exploration/proposed-transfer-api.yaml` (for example
+`…/stages/{stageid}/reviews` and `/children/{ypid}/transfers`), and the
+paths shown in `data-sync-sequence.md` and the other documents.
+
+--- a/apps/api/docs/prototype/swagger.yaml
++++ b/apps/api/docs/prototype/swagger.yaml
+@@ -214,7 +214,7 @@
+         '500':
+           $ref: "#/components/responses/ServerError"
+ 
+-  /children/{ypid}:
++  /children/{ypid}/assetplus:
+     get:
+       operationId: getChild
+       summary: Fetch the full AssetPlus data packet for the specified child
+@@ -240,7 +240,7 @@
+         '500':
+           $ref: "#/components/responses/ServerError"
+ 
+-  /children/{ypid}/stages:
++  /children/{ypid}/assetplus/stages:
+     parameters:
+       - $ref: "#/components/parameters/ypidParameter"
+     get:
+@@ -324,7 +324,7 @@
+             ETag:
+               $ref: "#/components/headers/ETag"
+             Location:
+-              description: The URI of the new Stage, `/children/{ypid}/stages/{stageid}`.
++              description: The URI of the new Stage, `/children/{ypid}/assetplus/stages/{stageid}`.
+               schema:
+                 type: string
+                 format: uri
+@@ -362,7 +362,7 @@
+         '500':
+           $ref: "#/components/responses/ServerError"
+ 
+-  /children/{ypid}/stages/{stageid}:
++  /children/{ypid}/assetplus/stages/{stageid}:
+     parameters:
+       - $ref: "#/components/parameters/ypidParameter"
+       - $ref: "#/components/parameters/stageidParameter"
