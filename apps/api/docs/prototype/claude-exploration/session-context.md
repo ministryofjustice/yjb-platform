@@ -8,6 +8,7 @@ First written 2026-11-19 on branch `api-footprint-prototypes`. Updated:
 - on 2026-11-23, after a design session (a "grill") that settled most of the open design options
 - on 2026-11-24, after a terminology change, a second design session on the transfer routes, and changes to `../swagger.yaml`. See "Work on 2026-11-24"
 - on 2026-11-26, after a fourth patch to `../swagger.yaml` (`operationId`s and Redocly fixes), and decisions on the review flow from the data-sync slide. See "Work on 2026-11-26"
+- on 2026-11-30, after patch 008 put the child and Stage routes under `/children/{ypid}/assetplus`. See "Work on 2026-11-30"
 
 ## The task
 
@@ -130,7 +131,18 @@ New questions for YJB: Q26 (two-person sign-off for the decision) and Q27 (the s
 
 Written up in `api-scope-and-options.md` (option B, §2 items 5–7, F14, §4) and `proposed-transfer-api.yaml` (the review route and "Departures from the current process"). The `../swagger.yaml` changes were applied by the user through `api-patch-005-review-rebase.patch`. The notification and Review-stage decisions came later, while drawing `data-sync-sequence.md`, and were applied by the user through `api-patch-006-notifications-review-stage.patch`.
 
-`data-sync-sequence.md` draws the slide's flow as a Mermaid sequence diagram with every API call, one coloured vertical per organisation (revised 2026-11-27). Placement is kept as simple as on the slide [User 2026-11-26].
+`../data-sync-sequence.md` draws the slide's flow as a Mermaid sequence diagram with every API call, one coloured vertical per organisation (revised 2026-11-27). Placement is kept as simple as on the slide [User 2026-11-26].
+
+## Work on 2026-11-30
+
+The user asked for `/assetplus` to be inserted after `/children/{ypid}` in every route of `../swagger.yaml` except `findChildren`, `createChild` and `searchChildren`, approved the resulting paths, and applied `api-patch-008-assetplus-path.patch` [User 2026-11-30]:
+
+- `getChild` is now `GET /children/{ypid}/assetplus`. There is no plain `GET /children/{ypid}`.
+- The Stage routes are now under `/children/{ypid}/assetplus/stages`.
+- The Stage sub-routes in `proposed-transfer-api.yaml` (history, reviews, changes and attachments) moved to match. Its child-level routes (transfers, placement requests, merges and duplicate reports) didn't; whether they should is outstanding item 7.
+- `../data-sync-sequence.md` and its PNG and SVG exports use the new paths.
+
+Earlier, on 2026-11-27, the patches were renamed `api-patch-NNN-descriptive-name.patch` in the order they're applied (`3e51c49`), and the user moved the sequence diagram and its exports out of this folder to `../` (`b710076`).
 
 ## Inputs
 
@@ -141,12 +153,12 @@ Written up in `api-scope-and-options.md` (option B, §2 items 5–7, F14, §4) a
   - AssetPlus Prototype workbook (v8.4.1 DRAFT)
   - the 11 AssetPlus XSD files (v12.0.0)
 - The user has said that Claude may read the restricted originals directly when it needs them.
-- `../swagger.yaml` (v0.0.3, changed in `6feec52`, `cb7e26e` and on 2026-11-26) is the draft of the intended API. Its routes are:
+- `../swagger.yaml` (v0.0.3, changed in `6feec52`, `cb7e26e`, and through patches 004–008 between 2026-11-26 and 2026-11-30) is the draft of the intended API. Its routes are:
   - `/children` (GET, POST)
   - `/children/search`
-  - `/children/{ypid}`
-  - `/children/{ypid}/stages` (GET, POST)
-  - `/children/{ypid}/stages/{stageid}` (GET, PATCH, PUT, DELETE)
+  - `/children/{ypid}/assetplus` (GET)
+  - `/children/{ypid}/assetplus/stages` (GET, POST)
+  - `/children/{ypid}/assetplus/stages/{stageid}` (GET, PATCH, PUT, DELETE)
 - `../todo.md` holds open design notes. One notes that a child can currently have more than one AssetPlus record.
 
 ## Outputs in this folder
@@ -162,7 +174,8 @@ Written up in `api-scope-and-options.md` (option B, §2 items 5–7, F14, §4) a
 | `api-patch-005-review-rebase.patch` | The fifth patch, applied on 2026-11-26: the blocking rule and `422` on `PUT`, and `Stage.based_on` | No |
 | `api-patch-006-notifications-review-stage.patch` | The sixth patch, applied on 2026-11-26: when `PATCH` notifications are sent, and the Review-stage exception on `POST …/stages` | No |
 | `api-patch-007-create-stage-etag.patch` | The seventh patch, applied on 2026-11-27: `201 Created` with `ETag` and `Location` from `POST …/stages` | No |
-| `data-sync-sequence.md`, `.png`, `.svg` | The data-sync flow as a Mermaid sequence diagram, with every API call, and its PNG and SVG exports | Citations only |
+| `api-patch-008-assetplus-path.patch` | The eighth patch, applied on 2026-11-30: `/assetplus` after `/children/{ypid}` in the child and Stage routes | No |
+| `../data-sync-sequence.md`, `.png`, `.svg` | The data-sync flow as a Mermaid sequence diagram, with every API call, and its PNG and SVG exports. Moved out of this folder on 2026-11-27 | Citations only |
 | `data-sync-api-path.pdf` | The data-sync slide (DSYNC), added by the user on 2026-11-26 | No: marked "OFFICIAL - FOR PUBLIC RELEASE" |
 | `.grill-me/` (git-ignored) | The 2026-11-23 and 2026-11-24 design sessions: summaries and JSON design trees | **Yes**: citations |
 | `session-context.md` | This file | No |
@@ -245,3 +258,4 @@ Detail and citations are in `current-process.md` §3–§6 and `api-scope-and-op
    - `../swagger.yaml`: `info.license` (deferred by the user), the security scheme (depends on option G), and empty `servers`.
    - `proposed-transfer-api.yaml`: the same, plus no `operationId`s and 3 operations with no `4xx` response.
    - `ypid` and `MinimalChild.DateOfBirth` both use `type` + `allOf` + `nullable: true`. OpenAPI 3.0.3 and later say `nullable` doesn't carry through `allOf`, so a strict validator may still reject null for either.
+7. **Other child sub-routes and `/assetplus`** (2026-11-30): check whether the child-level routes in `proposed-transfer-api.yaml` also need `/assetplus` in their paths. They are `/children/{ypid}/transfers`, `/placement-requests`, `/merges` and `/duplicate-reports`. Patch 008 moved the child and Stage routes in `../swagger.yaml` under `/children/{ypid}/assetplus`, and the Stage sub-routes in `proposed-transfer-api.yaml` (history, reviews, changes, attachments) followed. These were left where they are for now [User 2026-11-30].
