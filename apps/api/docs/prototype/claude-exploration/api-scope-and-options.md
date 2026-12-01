@@ -34,10 +34,10 @@ Coverage values:
 
 | # | Current function | Source | Coverage in `../swagger.yaml` | Proposed |
 | :-- | :-- | :-- | :-- | :-- |
-| F1 | Identify and find a young person | [AP06 L209, L323] | ✅ `GET /children`, `POST /children/search`, `GET /children/{ypid}` [swagger.yaml L35–244] | — |
-| F2 | Create a record for an unknown young person | Unknown/Known process maps [AP02 L707–735] (images only) | ✅ `POST /children` [swagger.yaml L114] | — |
-| F3 | Create a stage, edit it, only one in progress. Available stage types depend on organisation type and case type | [AP02 L520 GE034; AP03 'Data Items CONSOLIDATED' row 4 cols AH–AL; AssessmentTransfer L249] | ✅ since 2026-11-24: `POST` takes `stage_type` and `case_type` and returns `422` when a rule fails [swagger.yaml L273–355, L280]; partial stages are per organisation [swagger.yaml L253–255]. Before then, the rule wasn't stated and there was no case type [swagger.yaml@2234377 L394–648] | **Decided:** one partial stage per child per organisation [User 2026-11-23 Q28]. `POST` takes `stage_type` and `case_type`, and the platform enforces both rules with `422` [Q29] (§4) |
-| F4 | Complete (with sign-off), stop, cancel, re-open a stage | [AP02 L525–527 GE059/68/69; L858 YY026] | ✅ since 2026-11-24 for complete and cancel: an accepted `PUT` completes a stage [swagger.yaml L447], `DELETE` is a soft cancel with a reason code [swagger.yaml L496–501], and `Stage` has a `status` [swagger.yaml L936]. Stop and re-open were dropped. Before then, `DELETE` was a hard delete with no reason, and `Stage` had no status [swagger.yaml@2234377 L649–654, L956–963] | **Decided:** no transitions API. An accepted `PUT` completes the stage; a soft `DELETE` cancels it (option I2). Stop and re-open are dropped [User 2026-11-23 Q7, Q8, Q10–Q12] |
+| F1 | Identify and find a young person | [AP06 L209, L323] | ✅ `GET /children`, `POST /children/search`, `GET /children/{ypid}` [swagger.yaml L35–242] | — |
+| F2 | Create a record for an unknown young person | Unknown/Known process maps [AP02 L707–735] (images only) | ✅ `POST /children` [swagger.yaml L111] | — |
+| F3 | Create a stage, edit it, only one in progress. Available stage types depend on organisation type and case type | [AP02 L520 GE034; AP03 'Data Items CONSOLIDATED' row 4 cols AH–AL; AssessmentTransfer L249] | ✅ since 2026-11-24: `POST` takes `stage_type` and `case_type` and returns `422` when a rule fails [swagger.yaml L272–363, L280]; partial stages are per organisation [swagger.yaml L252–254]. Before then, the rule wasn't stated and there was no case type [swagger.yaml@2234377 L394–648] | **Decided:** one partial stage per child per organisation [User 2026-11-23 Q28]. `POST` takes `stage_type` and `case_type`, and the platform enforces both rules with `422` [Q29] (§4) |
+| F4 | Complete (with sign-off), stop, cancel, re-open a stage | [AP02 L525–527 GE059/68/69; L858 YY026] | ✅ since 2026-11-24 for complete and cancel: an accepted `PUT` completes a stage [swagger.yaml L463], `DELETE` is a soft cancel with a reason code [swagger.yaml L528–534], and `Stage` has a `status` [swagger.yaml L961]. Stop and re-open were dropped. Before then, `DELETE` was a hard delete with no reason, and `Stage` had no status [swagger.yaml@2234377 L649–654, L956–963] | **Decided:** no transitions API. An accepted `PUT` completes the stage; a soft `DELETE` cancels it (option I2). Stop and re-open are dropped [User 2026-11-23 Q7, Q8, Q10–Q12] |
 | F5 | Choose destination by organisation (OU code) | [AP06 L272, L416–419; AssessmentTransfer L360–365] | ❌ | `GET /organisations`, `GET /organisations/{ou_code}`. AP03 lists the 258 YJSs with OU codes [AP03 'YOT Full List']; no source lists SEs or the Placement Service. **Decided:** YJB maintains the list in the platform, and the API only reads it [User 2026-11-23 Q46] |
 | F6 | Request caretaking transfer to the SE (all completed stages, never stopped ones) | [AP02 L874 SE001; AP06 §6.3.1] | ❌ | The platform creates it when the Placement Service decides [User 2026-11-23 Q35–Q37]. `POST /children/{ypid}/transfers` stays only as a speculative sketch for YJS↔YJS [User 2026-11-24 grill Q4] |
 | F7 | Transfer preconditions: last stage complete and none in progress; one arrangement at a time | [AP02 L876 SE002, L877 SE020] | ❌ | `422` + `rule` on `POST …/transfers` |
@@ -47,7 +47,7 @@ Coverage values:
 | F11 | View assessment before deciding | [AP02 L850 YY005] | 🟡 `GET …/stages` exists, but the recipient has no access rule before acceptance | Access rule in the `POST …/transfers` description |
 | F12 | No updates until accepted | [AP02 L878 SE019] | ❌ | Enforced by `Transfer.status` |
 | F13 | Either side completes and shares a stage | [AP02 L882 SE004; AP06 §6.5.1] | 🟡 Either org can create stages; no sharing concept | An accepted `PUT` while a caretaking transfer is `accepted` gives `completed_shared` [User 2026-11-23 Q8] |
-| F14 | Accept or reject a shared update, with a reason list, and reminders | [AP02 L886 SE005, L887 SE014] | ❌ | `POST …/stages/{stageid}/reviews`, `GET /reviews` |
+| F14 | Accept or reject a shared update, with a reason list, and reminders | [AP02 L886 SE005, L887 SE014] | ❌ | `POST …/stages/{stageid}/reviews`, `GET /reviews`. **Since 2026-11-26:** the decision must be made before the reviewer can complete its own open stage (see option B) [User 2026-11-26] |
 | F15 | Identify changes in a received stage, PDF/print | [AP02 L888 SE006] | ❌ | `GET …/stages/{stageid}/changes` (JSON or PDF) |
 | F16 | Caretaking statuses ('awaiting Transfer', 'Transferred', 'rejected') | [AP02 L883 SE016, L857 YY025] | ❌ | `StageStatus`. These statuses are local to each CMS today; they're not in the schema [SimpleTypes L1731–1738]. **Decided:** 'awaiting Transfer' becomes partial (`in_progress`) [User 2026-11-23 Q7]; `completed_shared` is final [Q10]; `completed_rejected` is a read-only record [Q11] |
 | F17 | Home YJS ends caretaking | [AP02 L890 SE008] | ❌ | `PATCH /transfers/{id}` with `status: ended` [User 2026-11-24 grill Q7]. How SE caretaking ends needs YJB input (Q24) |
@@ -55,7 +55,7 @@ Coverage values:
 | F19 | Attachments listed and sent separately | [AP06 L260–266; AP02 L537 GE019; AssessmentTransfer L2679–2690] | ❌ | `…/stages/{stageid}/attachments`. v12 lists each file by section and document name. **Decided:** attachments follow the stage's lifecycle [User 2026-11-23 Q43], uploads are scanned asynchronously (`202`) [Q44], and `section` stays free text [Q45] |
 | F20 | Placement via the YJB Placement Service | [AP02 L874 SE001, L484; AssessmentTransfer L1148–1186] | 🟡 The placement recommendation (establishment type, exclusions, notes for Placements) is stage data, so it would sit in `Stage.data`. There's no placement decision | **Decided:** the Placement Service uses its own web UI on an internal API. The public API has only `POST /children/{ypid}/placement-requests` and a `GET` for its status [User 2026-11-23 Q35–Q37] |
 | F21 | Show that the young person is in custody | [AP02 L874 SE001] | ❌ | **Decided:** the CMS works it out from `GET /children/{ypid}/transfers`: an `accepted` caretaking transfer to a secure establishment. There's no indicator on the child [User 2026-11-24]. AP03 has a system-calculated "Young person currently in custody" item that is *not* transferred [AP03 'Data Dictionary Master' row 1026], which supports deriving it rather than storing it |
-| F22 | Stage payload: core + triggered modules | [AP06 L361–378 Rule 4, L506–548; AssessmentTransfer L294–338] | 🟡 `Stage.data` is "structure TBC" [swagger.yaml L1002] | Option E. Now possible to work out from the v12 XSDs and AP03 |
+| F22 | Stage payload: core + triggered modules | [AP06 L361–378 Rule 4, L506–548; AssessmentTransfer L294–338] | 🟡 `Stage.data` is "structure TBC" [swagger.yaml L1036] | Option E. Now possible to work out from the v12 XSDs and AP03 |
 | F23 | History / snapshots by date or stage type | [AP02 L528 GE003] | 🟡 `GET …/stages` lists stages, with no date or type filters | Add `type`, `completed_from`, `completed_to` query params (§4) |
 | F24 | Audit: who changed what and when | [AP02 L536 GE015; AP06 L256] | ❌ Not described. The new DELETE route risks losing audit history (option I) | Option H. **Decided:** a public `GET …/stages/{stageid}/history` [User 2026-11-23 Q39] |
 | F25 | Merge duplicate AssetPlus records | [AP02 L870 YY014; todo.md L17] | ❌ | **Decided:** one record per child [User 2026-11-23 Q25]. CMSs report suspects with `POST /children/{ypid}/duplicate-reports` [Q42]; only YJB merges, with `POST /children/{ypid}/merges` [Q27]; a merged-away `ypid` returns `308` [Q26] |
@@ -63,7 +63,7 @@ Coverage values:
 | F27 | Supplier (non-AssetPlus) data travels with the case | [AP06 L249, L882–892; AP03 'Data Dictionary Master' rows 1069–1177] | ❌ | Open question Q6. Not in the v12 schema |
 | F28 | Agree transfer "off-system" first | [AP06 L399] | n/a | Optional `note` on `TransferRequest` |
 | F29 | Interim EYE-format output for SEs not on AssetPlus | [AP02 L892 SE010] | ❌ | Open question Q8 (probably obsolete ⚠️) |
-| F30 | Receiver sees an index of all the case's stages, including in-progress, stopped and cancelled ones, with their attachments | [AssessmentTransfer L336, L2667–2690; SimpleTypes L1731–1738] | 🟡 `GET …/stages` returns signed-off stages only [swagger.yaml L253] | Add a `status` filter and return cancelled stages as summaries (§4). Not yet made: left out of the 2026-11-24 changes [User 2026-11-24]. There's no `stopped` status any more [User 2026-11-23 Q12] |
+| F30 | Receiver sees an index of all the case's stages, including in-progress, stopped and cancelled ones, with their attachments | [AssessmentTransfer L336, L2667–2690; SimpleTypes L1731–1738] | 🟡 `GET …/stages` returns signed-off stages only [swagger.yaml L252] | Add a `status` filter and return cancelled stages as summaries (§4). Not yet made: left out of the 2026-11-24 changes [User 2026-11-24]. There's no `stopped` status any more [User 2026-11-23 Q12] |
 | F31 | Each stage records the schema version it was written in; the schema changes every year | [AssessmentTransfer L2678, L5–71] | ❌ | **Decided:** a `schema_version` field on `Stage`; stored stages are never migrated; a grace period applies after each annual change [User 2026-11-23 Q30–Q32] |
 | F32 | Countersignature of Explanations & Conclusions and of Pathways & Planning | [AssessmentTransfer L334–335, L454–472; AP02 L525 GE059] | ❌ | **Decided:** the v12 countersignature fields go in the `PUT` body, and the platform trusts them [User 2026-11-23 Q15]. The CMS locks the stage once a `PUT` is sent [Q16]; any fix or rebase needs a new sign-off [Q17, Q18] |
 
@@ -92,7 +92,7 @@ These are areas the current process depends on that neither `../swagger.yaml` no
    - manager override [AP02 L522 GE066]
    - proxy users [AP02 L523 GE071]
 
-   The draft relies on "organisation making the request" [swagger.yaml L253] but defines no auth.
+   The draft relies on "organisation making the request" [swagger.yaml L252] but defines no auth.
 
    **Decided 2026-11-23:** CMS users authenticate to the platform as individuals [User 2026-11-23 Q14].
 3. **Stage status and lifecycle.** Covered in F4/F16. Without it, the API can't enforce any transfer precondition. **Decided 2026-11-23:** status changes happen implicitly through `POST`, `PATCH`, `PUT` and `DELETE`, and there's no separate transitions call [User 2026-11-23 Q8].
@@ -103,13 +103,19 @@ These are areas the current process depends on that neither `../swagger.yaml` no
 5. **What "delete on reject" becomes.** Today the rejecting YJS deletes the framework [AP02 L850 YY005] or stage [AP02 L863 YY009]. In a central store, does a rejected shared stage stay in the child's history? If so, who sees it, and does the next stage pre-populate from it? (See option B.)
 
    **Decided 2026-11-23:** a rejected stage stays as a read-only record. It's replaced by a new stage that links to it with `supersedes`, with no content copied across [User 2026-11-23 Q11, Q24]. ⚠️ Inferred, not confirmed: it stays visible to every reader. Pre-population (item 6) is still open.
+
+   **Confirmed 2026-11-26:** the rejected stage stays in the rejecting organisation's record too, unlike YY009's deletion, and the originator replaces it with a new stage that `supersedes` it [User 2026-11-26].
 6. **Pre-population across organisations.** New stages pre-populate from the last one [AP02 L532 GE005], using one of four rules per data item [AP03 'Data Item pre population rules' rows 3–9; AP03 'Data Items CONSOLIDATED' col O].
-   - If the SE's stage is rejected by the YJS, which stage does the next YJS stage pre-populate from?
+   - If the SE's stage is rejected by the YJS, which stage does the next YJS stage pre-populate from? **Partly answered 2026-11-26:** the YJS's open stage is rebased onto the rejected stage, and can record where it disagrees [User 2026-11-26]. Pre-population of a *new* stage is still open.
    - In a central store the server could apply these rules when it creates a stage, rather than every client implementing them.
    > ⚠️ **Speculation:** doing it on the server would make pre-population consistent across clients, but the API would then own a large rule set.
-7. **Concurrent stages across parties.** Today each CMS has its own "one stage in progress" rule. Cross-system locking was never built [AP02 L881 SE015 "W"]. The draft already allows partial stages per organisation and "rebases" them [swagger.yaml L253–255]. The interaction with caretaking review needs designing: what happens if the YJS has a partial stage open when the SE shares a stage?
+7. **Concurrent stages across parties.** Today each CMS has its own "one stage in progress" rule. Cross-system locking was never built [AP02 L881 SE015 "W"]. The draft already allows partial stages per organisation and "rebases" them [swagger.yaml L252–254]. The interaction with caretaking review needs designing: what happens if the YJS has a partial stage open when the SE shares a stage?
 
    **Decided 2026-11-23:** one partial stage per child per organisation [User 2026-11-23 Q28]. Overlapping changes are handled by the concurrency model in option J [Q3, Q4, Q18].
+
+   **Decided 2026-11-26:** an organisation can't complete its open stage until it has reviewed every stage the other party has completed for the child, and rebased onto it. See option B [User 2026-11-26; DSYNC p1].
+
+   **Changed 2026-11-26:** one exception to one partial stage per organisation. A stage of the Review type may be open alongside the organisation's partial stage while it takes in another organisation's completed stage, as on the slide [User 2026-11-26; DSYNC p1]. ⚠️ Inferred, not confirmed: at most one such Review stage at a time.
 8. **Three-way arrangements (Home YJS, Host YJS, SE).** These are real situations, but the routing rules were de-scoped [AP02 L894–897]. SE001 says updates go "between the Secure Establishment and Home YOT only" [AP02 L874], that is, the Home YJS. In a central store, all three parties could see the same record. Who must review a shared stage? The v12 schema says the originating organisation is needed for three-way Home/Host/SE sharing [AssessmentTransfer L362], so this seems to happen in practice.
 
    **Decided 2026-11-23:** the Home YJS is the hub. It reviews every stage completed by the Host YJS or the SE, and its own stages are reviewed by the active caretaker [User 2026-11-23 Q34]. Still open: if a Host YJS and an SE are both active caretakers, which of them reviews the Home YJS's stages?
@@ -146,7 +152,7 @@ These are areas the current process depends on that neither `../swagger.yaml` no
 
     **Decided 2026-11-23:** stored stages are kept as recorded and never migrated [User 2026-11-23 Q30]. The version is a `schema_version` field in the `Stage` body; the user chose this over a media-type parameter [Q31]. A partial stage open across a schema change can be completed under its old version during a grace period set by YJB [Q32].
 23. **Case type.** Every stage has a case type (Prevention, OOCD, Offending or a combination) [AssessmentTransfer L249; SimpleTypes L291–301]. The case type limits which stage types are allowed [AP03 'Data Items CONSOLIDATED' row 4 cols AH–AL] and which questions are shown [AP03 'Data Dictionary Master' cols U–Z]. `../swagger.yaml` has no case type. **Decided 2026-11-23:** `POST …/stages` takes `case_type`, and the platform enforces the rules [User 2026-11-23 Q29].
-24. **What DELETE of a stage means.** `../swagger.yaml` deleted stages that hadn't been signed off [swagger.yaml@2234377 L649–654]. Today a stage can't be deleted, only cancelled. Cancelling keeps the audit trail and needs a reason [AP02 L527 GE069], and cancelled stages still appear in the stage index sent to other parties [SimpleTypes L1731–1738]. See option I. **Decided 2026-11-23:** option I2, a soft cancel [User 2026-11-23 Q12]. **Made 2026-11-24** [swagger.yaml L496–501].
+24. **What DELETE of a stage means.** `../swagger.yaml` deleted stages that hadn't been signed off [swagger.yaml@2234377 L649–654]. Today a stage can't be deleted, only cancelled. Cancelling keeps the audit trail and needs a reason [AP02 L527 GE069], and cancelled stages still appear in the stage index sent to other parties [SimpleTypes L1731–1738]. See option I. **Decided 2026-11-23:** option I2, a soft cancel [User 2026-11-23 Q12]. **Made 2026-11-24** [swagger.yaml L528–534].
 25. **Concurrency between the CMS copy and the platform copy.** *(Added 2026-11-23.)* Practitioners work in their CMS's local copy, which saves first and then pushes to the platform [User 2026-11-23 Q1, Q2]. So the API needs version tokens, a rule for stale pushes, and safe retries. See option J.
 26. **Abandoned partial stages.** *(Added 2026-11-23.)* With no stop, a partial stage that's never finished stays on the platform. **Decided:** keep it and report on stale ones; nothing expires [User 2026-11-23 Q23]. The staleness threshold, and who the report goes to, are still open.
 
@@ -184,10 +190,22 @@ A3 can also be used **only** as a migration adapter alongside A1 (see F).
 | Option | Description | Pros | Cons |
 | :-- | :-- | :-- | :-- |
 | **B1 ★ Review resource per shared stage** | Completing a stage while caretaking is active creates a pending review for the other party (`…/reviews`, `GET /reviews`). Rejection marks it `completed_rejected`. | Same as today [AP02 L886 SE005]. Easy to audit. | A rejected stage still exists centrally, so visibility and pre-population rules are needed (§2 items 5–6). |
-| B2 Proposed-change model | The other party's stage is a *proposal*. It joins the child's timeline only when accepted, like a merge request. | Rejected content never pollutes the record. Fits naturally with the draft's "rebase" idea [swagger.yaml L255]. | More complex. Changes what "completed" means for the author. |
+| B2 Proposed-change model | The other party's stage is a *proposal*. It joins the child's timeline only when accepted, like a merge request. | Rejected content never pollutes the record. Fits naturally with the draft's "rebase" idea [swagger.yaml L254]. | More complex. Changes what "completed" means for the author. |
 | B3 No review: single shared record | Any party with access completes stages straight into the record. Review becomes optional notification. | Simplest, and in the spirit of a central store. | **Policy change.** Removes a control YJSs rely on. Needs YJB/business sign-off. |
 
 **Decided 2026-11-23: B1.** A `completed_shared` stage is final: the organisation that completed it can't reopen it [User 2026-11-23 Q10]. While it's under review, every reader can see it, along with its review status [Q33]. A rejected stage stays as a read-only record and is replaced by a new stage that `supersedes` it [Q11, Q24].
+
+**Extended 2026-11-26**, after the data-sync slide [DSYNC p1; User 2026-11-26]:
+
+- **The decision stays a separate act by a person**, recorded with `POST …/stages/{stageid}/reviews`, as today [AP06 L400; AP02 L886 SE005]. A rejection takes a reason from the update list and an optional description, and the originator is notified with it [AP02 L886 SE005]. The user chose this over putting the decision in the reviewer's own `PATCH`/`PUT`, or having the reviewer set a marker on the other organisation's stage.
+- **A decision is final.** A YJS won't turn a rejection into an acceptance. The originator may instead issue a new, amended stage that `supersedes` the rejected one.
+- **Completing is blocked until the other party's stages are taken in.** The platform refuses `PUT` with `422` while the caller has a review pending, or while the other party has completed a stage that the caller's open stage hasn't been rebased onto. Rejected stages are rebased onto too, and the caller's stage can record where it disagrees. The rule applies in both directions. A superseding stage counts as new, so it must be reviewed and taken in as well.
+- **`based_on`** on the stage names the single latest stage it has been rebased onto, and stands for every stage before it. The user chose this over naming the last 3 stages or using a version number for the child's list of stages. ⚠️ Inferred, not confirmed: stages are ordered by when the platform accepted their completion (`completed_at`).
+- **The stage type after a review isn't fixed.** The slide shows a "Review" stage, an existing type [current-process.md L100], but the API doesn't require it (Q27).
+- **A Review stage may be open alongside the reviewer's other partial stage**, an exception to one partial stage per organisation (§2 item 7). The reviewer completes the Review stage first, then rebases its other partial stage onto it [User 2026-11-26; DSYNC p1]. `data-sync-sequence.md` shows the whole flow.
+- **Two-person sign-off for the decision** is unconfirmed (Q26).
+
+> **Inconsistency:** "rebase" now has two senses. Option J uses it for merging a stale push of the *same* stage. The slide and this section use it for taking in *another organisation's* completed stage.
 
 ### C. Notifications and reminders
 
@@ -198,6 +216,8 @@ A3 can also be used **only** as a migration adapter alongside A1 (see F).
 | **C3 ★ Both** | The inbox is the source of truth; webhooks are optional hints | Robust. Lets suppliers adopt gradually. | Two mechanisms to maintain. |
 
 **Decided 2026-11-23: C3** [User 2026-11-23 Q38].
+
+**Added 2026-11-26:** the `Notification` in a `PATCH` response is sent when another organisation's partial stage is new to the caller, or has been saved since the caller was last told about it. It says the stage exists or has changed, never what's in it [User 2026-11-26]. The user chose this over notifying only on changes since the caller's own last save. That would never report an idle partial stage that was last saved before the caller started theirs.
 
 ### D. Placement Service integration ⚠️ (neither source describes the mechanism)
 
@@ -213,7 +233,7 @@ A3 can also be used **only** as a migration adapter alongside A1 (see F).
 | Option | Description | Pros | Cons |
 | :-- | :-- | :-- | :-- |
 | **E1 ★ JSON that mirrors the v12 XSD structures** | One object per `Assessment_StageStructure` child (`Young_Persons_Details`, `Placement_Recommendation`, `Arrival_In_Custody`, …) [AssessmentTransfer L294–338]. Keyed by the data-dictionary field IDs that the XSD already gives in each element's documentation [e.g. AssessmentTransfer L246; AP03 'Data Dictionary Master' col B]. Each stage carries a `schema_version` [AssessmentTransfer L2678] | Direct mapping from today's schema; we now hold the XSDs and the data dictionary. Easy migration and adapter (F2). Field IDs give a stable key for `…/changes` | Inherits naming from 2014 onwards. Changes every year (§2 item 22). AP03 is v5.0 (2014), so newer items can only be described from the XSD |
-| E2 Aligned to Person Standard / FHIR | Continue the draft's alignment [swagger.yaml L23, L761] down into the stage data | Interoperable with health and social care. | Big mapping effort. Much of AssetPlus has no FHIR equivalent. |
+| E2 Aligned to Person Standard / FHIR | Continue the draft's alignment [swagger.yaml L23, L794] down into the stage data | Interoperable with health and social care. | Big mapping effort. Much of AssetPlus has no FHIR equivalent. |
 | E3 Section sub-resources | `…/stages/{stageid}/sections/{section}` | Partial reads and writes. Fine-grained access control (§2 item 13). | Many more routes. Harder to keep stages atomic. |
 
 ### F. Migration and coexistence with AP06 CMSs
@@ -252,14 +272,14 @@ Before 2026-11-24, `../swagger.yaml` had a `DELETE /children/{ypid}/stages/{stag
 - returned `403` for a signed-off stage or another organisation's stage [swagger.yaml@2234377 L675]
 - returned `200` with an empty body
 
-**Since 2026-11-24** it's a soft cancel, as option I2 [swagger.yaml L496–501].
+**Since 2026-11-24** it's a soft cancel, as option I2 [swagger.yaml L528–534].
 
 What today's process says:
 
 - **A stage is never deleted, only cancelled.** Cancelling can be done only by "the stage owner who created the Assessment stage", needs a reason, hides the stage, keeps the audit trail, reverts the assessment to the previous stage, and notifies users assigned sub-sections [AP02 L527 GE069].
 - **Cancelled stages stay visible as index entries.** They still appear, with status Cancelled, in the stage index that goes to the other party [AssessmentTransfer L2675; SimpleTypes L1731–1738].
 - **Completed stages can be cancelled too.** A stage can be cancelled from the caretaking statuses, which are all completed [AP02 L858 YY026]. The DELETE route can't do this, because it only applies to stages that haven't been signed off.
-- **Partial stages are private to their organisation.** Only the creating organisation can see a partial stage [swagger.yaml L368]. So deleting one doesn't affect other parties' copies. It does affect the history that GE015 and the stage index expect.
+- **Partial stages are private to their organisation.** Only the creating organisation can see a partial stage [swagger.yaml L377]. So deleting one doesn't affect other parties' copies. It does affect the history that GE015 and the stage index expect.
 
 | Option | Description | Pros | Cons |
 | :-- | :-- | :-- | :-- |
@@ -294,11 +314,15 @@ Practitioners work in their CMS's local copy. The CMS saves first, then pushes t
 
 ⚠️ Inferred, not confirmed: a stale `PATCH` with no conflict is rebased and returns `200`.
 
+Since 2026-11-26, "rebase" is also used for taking in another organisation's completed stage (option B). The two senses are different.
+
 ---
 
 ## 4. Suggested changes to existing routes in `../swagger.yaml`
 
-**Updated 2026-11-24.** Most of these were made on 2026-11-24, in commit `6feec52`, through three patches in this folder (`swagger-recommended-changes.patch`, `swagger-shared-responses.patch`, `swagger-shared-schemas.patch`). The user chose each change [User 2026-11-24]. "Changes made to `../swagger.yaml`" in the description of `proposed-transfer-api.yaml` summarises them. **Made** and **Not made** below mark each item. Citations of the old version are to `swagger.yaml@2234377`.
+**Updated 2026-11-24.** Most of these were made on 2026-11-24, in commit `6feec52`, through three patches in this folder (`api-patch-001-recommended-changes.patch`, `api-patch-002-shared-responses.patch`, `api-patch-003-shared-schemas.patch`). The user chose each change [User 2026-11-24]. "Changes made to `../swagger.yaml`" in the description of `proposed-transfer-api.yaml` summarises them. **Made** and **Not made** below mark each item. Citations of the old version are to `swagger.yaml@2234377`.
+
+**Updated 2026-11-26.** A fourth patch, `api-patch-004-operation-ids.patch`, adds an `operationId` to each operation and fixes Redocly's warnings about trailing slashes on two paths, properties beside `$ref`s, and the unused `MinimalChildWithFieldNames` schema. Two of those fixes change behaviour: a `PATCH` of a stage returns `204 No Content`, or `200` with a `Notification` when someone else also has a partial stage open for the child; and `MinimalChild.DateOfBirth` is now nullable [User 2026-11-26]. The `swagger.yaml` line citations in this file were updated to the patched version.
 
 The decisions of 2026-11-23 covered:
 
@@ -316,7 +340,7 @@ The list below is the original 2026-11-19 list, annotated where the decisions ch
   - document the "one stage in progress" rule [AP02 L520 GE034]
   - restrict stage types by organisation type [AP02 L520] and by case type [AP03 'Data Items CONSOLIDATED' row 4 cols AH–AL]
   - return `422` with `rule` when a rule fails
-  - **Decided:** all three, with the rule as one partial stage per child *per organisation* [User 2026-11-23 Q28, Q29]. Also add `schema_version` [Q31] and an optional `supersedes` [Q24]. **Made 2026-11-24** [swagger.yaml L273–355]
+  - **Decided:** all three, with the rule as one partial stage per child *per organisation* [User 2026-11-23 Q28, Q29]. Also add `schema_version` [Q31] and an optional `supersedes` [Q24]. **Made 2026-11-24** [swagger.yaml L272–363]
 - `GET /children/{ypid}/stages`:
   - add `type`, `status`, `completed_from` and `completed_to` filters for history [AP02 L528 GE003]
   - consider returning stopped and cancelled stages as summary entries, as the stage index does today [AssessmentTransfer L2667–2681]. There's no `stopped` status any more [User 2026-11-23 Q12]
@@ -331,9 +355,9 @@ The list below is the original 2026-11-19 list, annotated where the decisions ch
   - `schema_version` [AssessmentTransfer L2678]
   - the two countersignatures, each with name, job title and date [AssessmentTransfer L334–335, L454–472; AP02 L525 GE059]
   - **Decided 2026-11-23:** also `supersedes` / `superseded_by` [User 2026-11-23 Q24] and `attachment_ids` [Q43]. The countersignatures are trusted, not checked [Q15]
-  - **Made 2026-11-24**, except `proxy_owner` [swagger.yaml L936–1002; User 2026-11-24]
-- `PUT …/stages/{stageid}` **(added 2026-11-23):** an accepted `PUT` completes the stage. Its `200` must return the new status; before 2026-11-24 it returned only an optional `Notification` [swagger.yaml@2234377 L599–606] [User 2026-11-23 Q7, Q8]. **Made 2026-11-24**; the `Notification` was dropped from `PUT` [swagger.yaml L438–495; User 2026-11-24]
-- `DELETE /children/{ypid}/stages/{stageid}` [swagger.yaml@2234377 L649–701]: decide option I first. **Decided 2026-11-23: I2** (see option I). Whichever option is chosen, these are worth fixing. **All made 2026-11-24** [swagger.yaml L496–536]:
+  - **Made 2026-11-24**, except `proxy_owner` [swagger.yaml L961–1036; User 2026-11-24]
+- `PUT …/stages/{stageid}` **(added 2026-11-23):** an accepted `PUT` completes the stage. Its `200` must return the new status; before 2026-11-24 it returned only an optional `Notification` [swagger.yaml@2234377 L599–606] [User 2026-11-23 Q7, Q8]. **Made 2026-11-24**; the `Notification` was dropped from `PUT` [swagger.yaml L453–527; User 2026-11-24]
+- `DELETE /children/{ypid}/stages/{stageid}` [swagger.yaml@2234377 L649–701]: decide option I first. **Decided 2026-11-23: I2** (see option I). Whichever option is chosen, these are worth fixing. **All made 2026-11-24** [swagger.yaml L528–569]:
   - The summary and description say "AssetPlus record", but the route deletes a Stage [swagger.yaml@2234377 L650, L654].
   - The description says the identifier goes in the request body, but it's in the path [swagger.yaml@2234377 L654].
   - It returns `200` with an empty body; `204 No Content` is the usual response for that.
@@ -342,7 +366,11 @@ The list below is the original 2026-11-19 list, annotated where the decisions ch
   - GE069 limits cancelling to the stage owner, not the organisation [AP02 L527]. **Decided:** keep the organisation-level rule, because the CMS runs a two-person sign-off first [User 2026-11-23 Q13].
   - It should return the stage as `cancelled`, not remove it, and take `?reason=<code>` and an `X-Signoff-User` header [Q12–Q14].
 - ~~`GET /children/{ypid}`: return active transfers, or a custody indicator, so CMSs can show the case flag [AP02 L875 SE026] and "in custody" [AP02 L874 SE001].~~ **Superseded 2026-11-24:** the child resource carries neither. CMSs work out the case flag and "in custody" from `GET /children/{ypid}/transfers` [User 2026-11-24 grill Q6; User 2026-11-24].
-- `PATCH`/`PUT …/stages/{stageid}`: the 403 rules [swagger.yaml L712] need to cover the caretaker's rights during an accepted caretaking transfer. **Not made** [User 2026-11-24]
+- `PATCH`/`PUT …/stages/{stageid}`: the 403 rules [swagger.yaml L745] need to cover the caretaker's rights during an accepted caretaking transfer. **Not made** [User 2026-11-24]
+- `PATCH`/`PUT …/stages/{stageid}` **(added 2026-11-26):** the blocking rule and `422` on `PUT`, and a `based_on` field on `Stage` (option B, extended 2026-11-26) [User 2026-11-26]. **Made 2026-11-26** through `api-patch-005-review-rebase.patch` [swagger.yaml L453–527, L1007–1015; User 2026-11-26].
+- `PATCH …/stages/{stageid}` and `POST …/stages` **(added 2026-11-26):** when the `PATCH` `Notification` is sent (option C), and the Review-stage exception to one partial stage per organisation (§2 item 7) [User 2026-11-26]. **Made 2026-11-26** through `api-patch-006-notifications-review-stage.patch` [swagger.yaml L284, L402–404, L428].
+- `POST …/stages` **(added 2026-11-27):** return `201 Created` with the new Stage's `ETag` and a `Location` header, and rename the response's `stage_id` to `stageid`. Without the `ETag`, a CMS had to `GET` every new Stage before its first `PATCH`, because `If-Match` is required [swagger.yaml L586–592; User 2026-11-27]. **Made 2026-11-27** through `api-patch-007-create-stage-etag.patch` [swagger.yaml L318–337].
+- All routes under `/children/{ypid}` except the child-level routes in `proposed-transfer-api.yaml` **(added 2026-11-30):** insert `/assetplus` after `/children/{ypid}`. For example, `createStage` becomes `POST /children/{ypid}/assetplus/stages`, and `getChild` becomes `GET /children/{ypid}/assetplus` [User 2026-11-30]. **Made 2026-11-30** through `api-patch-008-assetplus-path.patch` [swagger.yaml L217, L243, L365]. The Stage sub-routes in `proposed-transfer-api.yaml` have moved to match. Whether transfers, placement requests, merges and duplicate reports need it too is still to be checked (`session-context.md`, outstanding item 7).
 - Multiple AssetPlus records per child [todo.md L17]: decide between merging (`/merges`) and pushing stages down a level (`/children/{ypid}/assessments/{id}/stages`). This affects every stage route. **Decided 2026-11-23:** merging. A second record is an accidental duplicate, and stages stay flat [User 2026-11-23 Q25].
 
 ---
@@ -376,3 +404,5 @@ The list below is the original 2026-11-19 list, annotated where the decisions ch
 | Q23 | What are the non-functional requirements? *(Added 2026-11-23.)* | §2 item 21; deliberately not covered in the session. |
 | Q24 | How should secure-estate caretaking end in a central store? *(Added 2026-11-24.)* | SE008 says the system must allow the Home YJS to end it when the young person leaves custody [AP02 L890], but doesn't rule out ending automatically on release or by the SE. Also: does the SE keep read access afterwards; what if the child leaves custody without returning to the YJS (§2 item 10); and what happens to an SE stage still in progress? Needs YJB input [User 2026-11-24 grill Q5]. |
 | Q25 | What are the reasons a secure establishment can give for rejecting a transfer? *(Added 2026-11-24.)* | Today's initial-transfer list [AP06 L336–347] has no reasons about the placement itself. A separate `se-transfer-rejection-reasons` list is decided; YJB is to set its values [User 2026-11-24 grill Q8]. |
+| Q26 | Does accepting or rejecting a stage shared by the other party need the same two-person sign-off as completing a stage? *(Added 2026-11-26.)* | Completing a stage needs two-person sign-off in the CMS [User 2026-11-23 Q15]. Today the YJS sets which roles may accept or reject [AP02 L891 SE009], but no source says whether two people must sign off the decision. The user believes it's needed but isn't certain. **For YJB** [User 2026-11-26]. |
+| Q27 | After accepting a stage from a caretaker, which stage type does the YJS normally create next? Is it always "Review"? *(Added 2026-11-26.)* | The data-sync slide shows the YJS creating a "Review Stage" after accepting the SE's stage [DSYNC p1]. "Review" is one of the existing stage types that a YJS or SE can create [current-process.md L100; AP02 L520 GE034]. The API won't require a particular type after a review decision; this is to confirm practice. **For YJB** [User 2026-11-26]. |

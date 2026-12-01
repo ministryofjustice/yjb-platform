@@ -34,6 +34,7 @@ tags:
 paths:
   /children:
     get:
+      operationId: findChildren
       summary: Search for a child's record from AssetPlus, either from an identifier or from biographical details
       tags:
         - Find and create children
@@ -76,10 +77,6 @@ paths:
         - $ref: "#/components/parameters/dobHeaderParameter"
         - $ref: "#/components/parameters/dobAccuracyHeaderParameter"
         - $ref: "#/components/parameters/postcodeHeaderParameter"
-          in: header
-          schema:
-            type: string
-          description: The postal code of the child's address. **Note:** This is personally-identifiable information and should not be sent in the querystring. Use the `X-Parameters` header instead, or use a `POST` request to `/children/search` with the same parameters in the request body.
       responses:
         '200':
           description: |
@@ -112,6 +109,7 @@ paths:
         '500':
           $ref: "#/components/responses/ServerError"
     post:
+      operationId: createChild
       summary:  Create a new child in AssetPlus, in order to subsequently create Stages
       tags:
         - Find and create children
@@ -124,8 +122,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              $ref:  "#/components/schemas/MinimalChild"
+              $ref: "#/components/schemas/MinimalChild"
       responses:
         '200':
           description: Successful response
@@ -137,7 +134,6 @@ paths:
                   ypid:
                     $ref: "#/components/schemas/Ypid"
                   identifier_array:
-                    type: object
                     $ref: "#/components/schemas/IdentifierArray"
                     # Repeat the identifier in the array here, but with the additional properties that confirm which identifier type (SUI / NHS number or YPID) we are returning here.
         '400':
@@ -158,6 +154,7 @@ paths:
 
   /children/search:
     post:
+      operationId: searchChildren
       summary: Search for a child's record from AssetPlus, either from an identifier or from biographical details
       tags:
         - Find and create children
@@ -217,8 +214,9 @@ paths:
         '500':
           $ref: "#/components/responses/ServerError"
 
-  /children/{ypid}/:
+  /children/{ypid}/assetplus:
     get:
+      operationId: getChild
       summary: Fetch the full AssetPlus data packet for the specified child
       tags:
         - Find and create children
@@ -242,10 +240,11 @@ paths:
         '500':
           $ref: "#/components/responses/ServerError"
 
-  /children/{ypid}/stages/:
+  /children/{ypid}/assetplus/stages:
     parameters:
       - $ref: "#/components/parameters/ypidParameter"
     get:
+      operationId: listStages
       summary: Fetch all Stages for the specified child
       tags:
         - Find, create and update Stages
@@ -271,17 +270,18 @@ paths:
         '500':
           $ref: "#/components/responses/ServerError"
     post:
+      operationId: createStage
       summary: Create a new AssetPlus Stage for the specified child
       tags:
         - Find, create and update Stages
       description: |
-        This endpoint creates a new partial Stage for the child specified in the path `ypid` parameter. The request body must include a `MinimalChild` object, which will be used to confirm that the new Stage is being created for the expected child, and the Stage's `stage_type`, `case_type` and `schema_version`. The response will include the `stageid` of the newly-created Stage, which can then be used to subsequently update that Stage.
+        This endpoint creates a new partial Stage for the child specified in the path `ypid` parameter. The request body must include a `MinimalChild` object, which will be used to confirm that the new Stage is being created for the expected child, and the Stage's `stage_type`, `case_type` and `schema_version`. The response will include the `stageid` of the newly-created Stage, which can then be used to subsequently update that Stage, and its first `ETag`, to send as `If-Match` on the first `PATCH`.
 
         The platform enforces these rules, and returns `422 Unprocessable Content` with the ID of the broken rule if one fails:
 
         - Which stage types an organisation may create depends on its organisation type (requirement GE034).
         - Which stage types are allowed depends on the case type.
-        - An organisation may have only one partial Stage for each child at a time. A second request from the same organisation is refused, citing GE034.
+        - An organisation may have only one partial Stage for each child at a time. A second request from the same organisation is refused, citing GE034. The one exception is a Stage of the Review type, which the organisation may open alongside its partial Stage while it is taking in a Stage that another organisation has completed. It completes the Review Stage first, then rebases its other partial Stage onto it. ⚠️ Inferred, not confirmed: at most one such Review Stage at a time, and only while another organisation's completed Stage is still to be taken in.
 
         To replace a Stage that was rejected during caretaking review, set `supersedes` to the URI of the rejected Stage.
 
@@ -315,17 +315,25 @@ paths:
       parameters:
         - $ref: "#/components/parameters/idempotencyKeyHeaderParameter"
       responses:
-        '200':
+        '201':
           description: |
-            Success response
+            Created
 
             For a child who is already known to the system, this will return the `stageid` of the newly-created Stage, which can then be used to subsequently update that Stage.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              description: The URI of the new Stage, `/children/{ypid}/assetplus/stages/{stageid}`.
+              schema:
+                type: string
+                format: uri
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  stage_id:
+                  stageid:
                     $ref: "#/components/schemas/StageId"
         '400':
           $ref: "#/components/responses/BadRequestChildDetails"
@@ -354,11 +362,12 @@ paths:
         '500':
           $ref: "#/components/responses/ServerError"
 
-  /children/{ypid}/stages/{stageid}:
+  /children/{ypid}/assetplus/stages/{stageid}:
     parameters:
       - $ref: "#/components/parameters/ypidParameter"
       - $ref: "#/components/parameters/stageidParameter"
     get:
+      operationId: getStage
       summary: Fetch an AssetPlus Stage (or partial Stage)
       tags:
         - Find, create and update Stages
@@ -378,8 +387,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Stage"
-                minimumItems: 1
-                maximumItems: 1
         '400':
           $ref: "#/components/responses/BadRequestStageIdentifiers"
         '409':
@@ -387,11 +394,14 @@ paths:
         '500':
           $ref: "#/components/responses/ServerError"
     patch:
+      operationId: updateStage
       summary: Save a partial update to an existing AssetPlus Stage
       tags:
         - Find, create and update Stages
       description: |
-        This endpoint saves a partial update to an existing partial Stage. The request body must include at least one property to update. The response will just be an acknowledgement of the update, with no content, or an error response. The response may optionally include a notification message saying that someone else also has a partial Stage open for this child.
+        This endpoint saves a partial update to an existing partial Stage. The request body must include at least one property to update. The response will be `204 No Content`, or `200 OK` with a notification message about another organisation's partial Stage for this child, or an error response.
+
+        **Notifications.** The platform sends a notification when another organisation's partial Stage for this child is new to the caller's organisation, or has been saved since the caller's organisation was last told about it. Once told, the caller hears nothing more about that Stage until it's saved again. A notification says that the Stage exists or has changed, never what's in it. `PUT` responses carry no notification.
 
         **Concurrency.** The request must include an `If-Match` header with the Stage's current `ETag`. If the `ETag` is out of date because another organisation's change reached the platform first, the platform rebases this change onto the current version:
 
@@ -399,6 +409,8 @@ paths:
         - If any field was changed on both sides, nothing is applied, and the platform returns `412 Precondition Failed` with `outcome: conflict`. The organisation that pushed later resolves the conflict in its CMS and pushes again.
 
         Send an `Idempotency-Key` header, and reuse it on every retry of the same change. The platform returns the original result for a key it has already processed, so a retry after a lost response doesn't fail against your own earlier write.
+
+        **Taking in other organisations' Stages.** When another organisation completes a Stage for this child, the CMS rebases this partial Stage onto it, and sets `based_on` to that Stage's `stageid`. See `PUT` for why this is needed before the Stage can be completed.
       parameters:
         - $ref: "#/components/parameters/ifMatchHeaderParameter"
         - $ref: "#/components/parameters/idempotencyKeyHeaderParameter"
@@ -413,7 +425,7 @@ paths:
                   $ref: "#/components/schemas/Stage"
       responses:
         '200':
-          description: Success response, optionally containing a notification message saying that someone else also has a partial Stage open for this child.
+          description: Success response, containing a notification message saying that another organisation has a partial Stage open for this child that is new to the caller, or has saved changes to it since the caller was last told.
           headers:
             ETag:
               $ref: "#/components/headers/ETag"
@@ -421,8 +433,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Notification"
-                minimumItems: 0
-                maximumItems: 1
+        '204':
+          description: Success response, with no notification.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
         '400':
           $ref: "#/components/responses/BadRequestStageIdentifiers"
         '403':
@@ -436,6 +451,7 @@ paths:
         '500':
           $ref: "#/components/responses/ServerError"
     put:
+      operationId: completeStage
       summary: Complete an existing partial Stage
       tags:
         - Find, create and update Stages
@@ -455,6 +471,13 @@ paths:
 
         - If any field was changed on both sides, nothing is applied, and the platform returns `412 Precondition Failed` with `outcome: conflict`.
         - Otherwise the platform rebases the change, but **doesn't** complete the Stage, because the countersignatories haven't seen the merged content. It returns `412 Precondition Failed` with `outcome: rebased`, the rebased Stage and its new `ETag`. The Stage stays partial and needs a new sign-off.
+
+        **Other organisations' completed Stages.** The platform refuses to complete this Stage, with `422 Unprocessable Content`, until it has taken in every Stage that another organisation has completed for this child. This applies in both directions: to the Home YJS and to the caretaker. Before sending the `PUT`, the CMS must:
+
+        1. accept or reject each of those Stages that is waiting for this organisation's review. A rejected Stage stays in the record as `completed_rejected`, and its originator replaces it with a new Stage that `supersedes` it.
+        2. rebase this Stage onto each of them, rejected ones included, and set `based_on` to the `stageid` of the latest. Where this organisation rejected a Stage, its own Stage can record where it disagrees.
+
+        The platform refuses the `PUT` if another organisation has completed a Stage for this child after the one named in `based_on`, or if a review by this organisation is still pending. A Stage that supersedes a rejected one counts as a new Stage, so it must be reviewed and taken in too.
 
         Once a CMS has sent a `PUT`, it should lock the Stage against further edits until it has a response.
 
@@ -489,11 +512,21 @@ paths:
           $ref: "#/components/responses/StageIdentifierConflict"
         '412':
           $ref: "#/components/responses/PreconditionFailed"
+        '422':
+          description: |
+            Unprocessable Content
+
+            The Stage can't be completed yet, because another organisation has completed a Stage for this child that this Stage hasn't taken in: either a review by this organisation is still pending, or a Stage was completed after the one named in `based_on`. `rule` identifies the rule. ⚠️ The rule's ID isn't defined yet, because no existing requirement covers it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RuleViolation"
         '428':
           $ref: "#/components/responses/PreconditionRequired"
         '500':
           $ref: "#/components/responses/ServerError"
     delete:
+      operationId: cancelStage
       summary: Cancel an existing partial Stage
       tags:
         - Find, create and update Stages
@@ -873,28 +906,20 @@ components:
           nullable: true
           description: The internal AssetPlus identifier for a child. Absent or null when creating a new child with `POST /children`.
         Identifier:
-          $ref: "#/components/schemas/IdentifierArray"
+          allOf:
+            - $ref: "#/components/schemas/IdentifierArray"
           description: "An array of identifiers for the child. At least one identifier must be provided: either an OYPID, a SUI or a PNCID."
         Name:
           $ref: "#/components/schemas/Name"
         DateOfBirth:
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/DateOfBirth"
           nullable: true
-          $ref: "#/components/schemas/DateOfBirth"
         Address:
           $ref: "#/components/schemas/Address"
       required:
         - Identifier
-    MinimalChildWithFieldNames:
-      allOf:
-        - $ref: "#/components/schemas/MinimalChild"
-        - type: object
-          properties:
-            fieldNames:
-              type: array
-              items:
-                type: string
-              description: "An array of the names of the fields that are being edited in this Stage. (TODO: To be defined)"
-              minItems: 1
     Name:
       type: object
       properties:
@@ -979,6 +1004,15 @@ components:
           nullable: true
           readOnly: true
           description: The URI of the Stage that replaced this one, if it was rejected and replaced.
+        based_on:
+          type: string
+          allOf:
+            - $ref: "#/components/schemas/StageId"
+          nullable: true
+          description: |
+            The `stageid` of the latest completed Stage for this child that this Stage has been rebased onto, including Stages that this organisation rejected. Naming the latest Stage stands for every Stage completed before it. Null if no Stage has been completed for the child yet.
+
+            ⚠️ Inferred, not confirmed: Stages are ordered by when the platform accepted their completion (`completed_at`).
         explanations_and_conclusions_countersignature:
           type: object
           allOf:
