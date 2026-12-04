@@ -45,6 +45,6 @@
     "http-errors": "^2.0.1"
   },
   "devDependencies": {
-    "@redocly/cli": "^2.83.0"
+    "@redocly/cli": "^2.87.0"
   }
 }
