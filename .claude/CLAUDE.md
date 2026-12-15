@@ -35,6 +35,7 @@ These apply in every mode, including auto mode and background jobs, and override
 - Older documents, including the restricted documents, may still say YOT. Treat YOT and YJS as directly equivalent.
 - Keep source text exactly as written: direct quotes, sheet, table and heading names (e.g. AP03 'YOT Full List'), stage-type names ("Transfer YOT to YOT") and schema element names (`Originating_YOT`). Write YJS in the text around them.
 - Never edit the restricted documents to change this term.
+- When "stage" means an AssetPlus Stage, write it with a capital S: "Stage", "partial Stage", "Review Stage". Keep it lower-case in URL paths (e.g. `/children/{ypid}/assetplus/stages`) and code identifiers (`stage_type`, `stageid`). Older documents may still use lower case; don't mass-change them unless I ask.
 
 ## Restricted documents
 
