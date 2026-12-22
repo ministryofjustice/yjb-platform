@@ -9,13 +9,17 @@ services:
         GIT_BRANCH: main
     networks:
       - yjb
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "3000:3000"
     healthcheck:
       test: ["CMD", "sh", "-c", "echo > /dev/tcp/localhost/3000"]
     environment:
       - PRODUCT_ID=UNASSIGNED
-      - API_URL=http://api:3001
+      # default is the Node API; to use the CRDS-backed API running on the host:
+      #   API_URL=http://host.docker.internal:8089/yjp/dto docker compose up -d --build ui
+      - API_URL=${API_URL:-http://api:3001}
   api:
     build:
       context: .
