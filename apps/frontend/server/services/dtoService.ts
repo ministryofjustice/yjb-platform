@@ -155,6 +155,8 @@ function constructInputSentences(parsed: ParsedDtoForm): InputSentences {
 
   return {
     offenderName: 'John Doe',
+    // placeholder: the CRDS-backed API requires a date of birth, and the form doesn't ask for one yet
+    dateOfBirth: new Date(Date.UTC(2010, 0, 1)),
     remandAdjustment,
     taggedBailAdjustment,
     erdEligible: parsed.erdEligible,

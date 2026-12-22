@@ -17,6 +17,8 @@ export type InputIndividualSentence = {
 
 export type InputSentences = {
   offenderName: string
+  // Needed by the CRDS-backed API; the Node API ignores it. Placeholder until the form asks for it.
+  dateOfBirth?: Date
   remandAdjustment?: RemandAdjustment
   taggedBailAdjustment?: TaggedBailAdjustment
   erdEligible: boolean
