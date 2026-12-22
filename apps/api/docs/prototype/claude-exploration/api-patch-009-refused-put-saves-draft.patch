@@ -1,0 +1,84 @@
+Save a refused `PUT` as a draft when it hasn't taken in other
+organisations' completed Stages, in apps/api/docs/prototype/swagger.yaml
+
+Generated on 2026-12-22, against the swagger.yaml committed in 3199c74.
+Apply from the repository root:
+
+  git apply apps/api/docs/prototype/claude-exploration/api-patch-009-refused-put-saves-draft.patch
+
+Found while writing the UI summaries for the data-sync sequence diagram
+(`data-sync-ui-summaries.md`, steps 30 and 31). `completeStage` returns
+`422 Unprocessable Content` when another organisation's completed Stage
+hasn't been taken in yet (a review by this organisation is pending, or a
+Stage was completed after the one named in `based_on`). Until now the
+spec didn't say what happened to the body of the refused `PUT`. The user
+decided [User 2026-12-22] that the platform treats the `PUT` as an
+equivalent `PATCH` (`updateStage`): it saves the body as a partial
+update to the draft Stage, without trying to complete it. So:
+
+1. The `completeStage` description, in the "Other organisations'
+   completed Stages" section, says that the refused `PUT` is saved as a
+   partial update, that properties not in the body are kept (as with
+   `PATCH`, unlike a completing `PUT`), and that the `422` carries the
+   Stage's new `ETag` for the next `PATCH` or `PUT`.
+2. The `422` response gets an `ETag` header (the shared `ETag` header
+   component, as on `updateStage`'s `200` and `204`), and its
+   description says the body has been saved but the Stage is still
+   partial.
+3. Countersignatures sent in the refused `PUT` are saved with the draft,
+   but the Stage still needs a new sign-off once rebased, because the
+   countersignatories haven't seen the merged content. This matches the
+   `412` `outcome: rebased` wording in the `PreconditionFailed`
+   response. It's marked "⚠️ Inferred, not confirmed" in both places.
+4. The sentence "Any other response, or no response, means the Stage is
+   still partial" is kept, with a sentence added saying that this
+   includes the `422`, even though the body is saved.
+5. The change is scoped to this `422` only, and the description says so.
+   It's the only `422` that `completeStage` returns. The `422` rules on
+   `createStage`, such as the rule allowing one partial Stage per child
+   for each organisation [GE034], are untouched. `400`, `403`, `409`,
+   `412` and `428` are unchanged.
+
+Not changed by this patch: the `PUT` paragraph saying that properties
+not in the body are removed (it still describes a completing `PUT`), the
+`RuleViolation` schema, and the documents outside swagger.yaml.
+
+--- a/apps/api/docs/prototype/swagger.yaml
++++ b/apps/api/docs/prototype/swagger.yaml
+@@ -460,7 +460,7 @@
+ 
+         As might be expected, this will replace the existing Stage with the new data, and any properties not included in the request body will be removed from the Stage, irrespective of whether or not they were sent in a previous PATCH request.
+ 
+-        **The platform's acceptance is what completes the Stage.** The `200` response gives the Stage's new status: `completed`, or `completed_shared` if a caretaking arrangement is in place and the Stage must be reviewed by another organisation. The CMS must not mark its own copy of the Stage as complete until it receives that `200`. Any other response, or no response, means the Stage is still partial.
++        **The platform's acceptance is what completes the Stage.** The `200` response gives the Stage's new status: `completed`, or `completed_shared` if a caretaking arrangement is in place and the Stage must be reviewed by another organisation. The CMS must not mark its own copy of the Stage as complete until it receives that `200`. Any other response, or no response, means the Stage is still partial. That includes a `422` for other organisations' completed Stages, even though the platform saves the body as a draft (see below).
+ 
+         The Stage must include:
+ 
+@@ -478,7 +478,13 @@
+         2. rebase this Stage onto each of them, rejected ones included, and set `based_on` to the `stageid` of the latest. Where this organisation rejected a Stage, its own Stage can record where it disagrees.
+ 
+         The platform refuses the `PUT` if another organisation has completed a Stage for this child after the one named in `based_on`, or if a review by this organisation is still pending. A Stage that supersedes a rejected one counts as a new Stage, so it must be reviewed and taken in too.
++
++        When it refuses the `PUT` for this reason, the platform doesn't throw the change away. It treats the `PUT` as it would an equivalent `PATCH` (`updateStage`): it saves the body as a partial update to the draft Stage, without trying to complete it, and returns the `422` with the Stage's new `ETag`. As with `PATCH`, properties that aren't in the body are kept, not removed. The CMS can then take in the other organisations' Stages, and send the `PUT` again with the new `ETag`.
++
++        ⚠️ Inferred, not confirmed: countersignatures sent in the refused `PUT` are saved with the draft, but the Stage still needs a new sign-off once it has been rebased, because the countersignatories haven't seen the merged content. This is the same as for a `412` with `outcome: rebased`.
+ 
++        Only this `422` saves the body as a draft. It doesn't change what happens with any other response: for example, a `412` with `outcome: conflict` still applies nothing.
++
+         Once a CMS has sent a `PUT`, it should lock the Stage against further edits until it has a response.
+ 
+         Send an `Idempotency-Key` header, and reuse it on every retry of the same change. The platform returns the original result for a key it has already processed.
+@@ -517,6 +523,13 @@
+             Unprocessable Content
+ 
+             The Stage can't be completed yet, because another organisation has completed a Stage for this child that this Stage hasn't taken in: either a review by this organisation is still pending, or a Stage was completed after the one named in `based_on`. `rule` identifies the rule. ⚠️ The rule's ID isn't defined yet, because no existing requirement covers it.
++
++            The platform has saved the body as a partial update to the draft Stage, as `PATCH` would, but hasn't completed it. The Stage is still partial. Use the new `ETag` in the next `PATCH` or `PUT`.
++
++            ⚠️ Inferred, not confirmed: any countersignatures in the body are saved with the draft, but the Stage needs a new sign-off once it has been rebased.
++          headers:
++            ETag:
++              $ref: "#/components/headers/ETag"
+           content:
+             application/json:
+               schema:
