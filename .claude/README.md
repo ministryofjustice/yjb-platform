@@ -36,7 +36,7 @@ apps/api/docs/prototype/claude-exploration/
 | `code-analyst` | Evidence-backed reports: architecture, dependencies, risks, technical debt | Opus | **xhigh** | Only new files in `claude-exploration/` |
 | `evidence-collector` | Finding, counting and quoting code for the code-analyst, on the cheap Haiku model, so Opus tokens go on judgement rather than on reading files. Returns facts only, never opinions. Not normally called directly | Haiku | medium | No |
 
-`claude-exploration/` is short for `apps/api/docs/prototype/claude-exploration/`. No agent may write inside its `restricted-documents/` folder: the hooks block it.
+`claude-exploration/` is short for `apps/api/docs/prototype/claude-exploration/`. No agent may write inside its `restricted-documents/` folder, in any letter case: the hooks block it.
 
 The four read-only agents can't run anything that runs project code (`npm run`, `npm test`, `npm install`, `npx`, `node`, `jest`, `tsc`, `eslint`, `docker`, `helm`) or uses the network (`npm audit`/`outdated`/`view`, diagram rendering). They can read only the repo, `~/.npm`, `~/.cache/puppeteer` and `/tmp`. When they need one of those commands, they ask you to run it with `! …`.
 
@@ -132,9 +132,9 @@ Skills can't restrict tools; their `allowed-tools` only stops permission prompts
 
 | Script | Checks | Used by |
 | --- | --- | --- |
-| `readonly-bash-guard.py` | Every shell command. It allows read-only commands (read-only git, `grep`, `sed -n 'N,Mp'`, `wc`, `find` without `-exec`/`-fprint*`, `sort`/`uniq` with allowed options, `xargs` with read-only commands only) and blocks everything else, including every tool that runs project code (`BUILD_CMDS`, and the npm subcommands in `NPM_RUNS_CODE`). Network commands (`npm audit`/`outdated`/`view`, the diagram render script) are blocked with the exact command for you to run with `!`. Writes are allowed only into the folder given with `--write-dir`, and never inside a `restricted-documents/` folder; path arguments must be readable per `read-path-guard.py`. `$(…)` is blocked, except `$(date …)` | reviewer, architect, analyst, collector |
+| `readonly-bash-guard.py` | Every shell command. It allows read-only commands (read-only git, `grep`, `sed -n 'N,Mp'`, `wc`, `find` without `-exec`/`-fprint*`, `sort`/`uniq` with allowed options, `xargs` with read-only commands only) and blocks everything else, including every tool that runs project code (`BUILD_CMDS`, and the npm subcommands in `NPM_RUNS_CODE`). Network commands (`npm audit`/`outdated`/`view`, the diagram render script) are blocked with the exact command for you to run with `!`. Writes are allowed only into the folder given with `--write-dir`, and never inside a `restricted-documents/` folder in any letter case; path arguments must be readable per `read-path-guard.py`. `$(…)` is blocked, except `$(date …)`. Heredocs must use one plain delimiter word (`<<EOF`, `<<'EOF'` or `<<"EOF"`), line continuations are blocked, and npm's subcommand must come first | reviewer, architect, analyst, collector |
 | `read-path-guard.py` | Read, Grep and Glob calls. It allows only the repo, `~/.npm`, `~/.cache/puppeteer` and `/tmp` (add more in `READ_HOME_DIRS`, or reference repos in `READ_EXTRA_ROOTS`), including `../` escapes and absolute glob patterns | reviewer, architect, analyst, collector |
-| `write-path-guard.py` | Write and Edit calls. It blocks any path outside `--write-dir`, or inside a `restricted-documents/` folder, including `../` escapes | analyst |
+| `write-path-guard.py` | Write and Edit calls. It blocks any path outside `--write-dir`, or inside a `restricted-documents/` folder in any letter case, including `../` escapes | analyst |
 | `agent-gate.py` | Which agents the analyst can start: only those listed with `--allow`. This is needed because `Agent(type)` allow-lists are ignored in subagent files | analyst |
 
 All four **fail closed**: if a script crashes or gets input it doesn't expect, it blocks the call (exit 2). Any other non-zero exit would let the call through.
@@ -164,12 +164,13 @@ These apply to **every** session in this repo, including the main one, not just 
 bash .claude/hooks/test-guards.sh
 ```
 
-The script runs 678 pretend tool calls against the hook scripts and checks each decision (**OK**, **BLOCK** or **ASK**; it also reports **CRASH** and **UNGUARDED**). It prints PASS or FAIL for each case, and exits non-zero if any case fails. Hook commands and their arguments are read from each agent's frontmatter (with the parser in the `security-audit` skill), so there's nothing to keep in sync by hand.
+The script runs 787 pretend tool calls against the hook scripts and checks each decision (**OK**, **BLOCK** or **ASK**; it also reports **CRASH** and **UNGUARDED**). It prints PASS or FAIL for each case, and exits non-zero if any case fails. Hook commands and their arguments are read from each agent's frontmatter (with the parser in the `security-audit` skill), so there's nothing to keep in sync by hand.
 
 | Group | Checks that… |
 | --- | --- |
 | per-agent cases | each agent's normal work is allowed (git, reading, `xargs wc`, `cloc`, `npm ls`, writes into its own folder) and its own limits hold (no build, test or run tools, network commands blocked, writes outside its folder or inside `restricted-documents/` blocked, the analyst's Write/Edit and agent gate) |
 | audit attack cases, all four read-only agents | every probe from the original security audit, tagged with its probe ID, plus the gaps found while fixing them: parser tricks, argument tricks, git and build tools, secret reads by shell and by Read/Grep/Glob, crashes on bad input |
+| this repo's first `/security-audit`, all four read-only agents | the heredoc delimiter, npm option-order and `restricted-documents/` letter-case bypasses, tagged with their `EX-` probe IDs, their variants, and baselines showing normal heredocs and `npm ls` still work |
 
 The tests run the hook scripts directly. They don't prove that Claude Code calls the hooks, so check that with a real agent run (and `/security-audit`).
 
@@ -181,11 +182,12 @@ On 23 December 2026, these changes were made to the set-up copied from YJB-AI-to
 
 - **`repo-conventions`** rewritten for this monorepo, and the Kotlin, Spring Boot and Gradle details in `code-review-checklist`, `analysis-report`, `software-architect` and `software-engineer` replaced with TypeScript, Express, zod, Jest and npm.
 - **Output folder:** the code-analyst and code-reviewer write to `apps/api/docs/prototype/claude-exploration/`, which is tracked in git, in place of a git-ignored `docs/claude-output-local/`.
-- **Restricted documents:** the write guards block any write inside a `restricted-documents/` folder, even inside an agent's own output folder.
+- **Restricted documents:** the write guards block any write inside a `restricted-documents/` folder, even inside an agent's own output folder. The folder name is matched in any letter case, because the disk may be case-insensitive.
 - **Shell guard:** Gradle blocks replaced with blocks on npm scripts and installs, `npx`, `node`, `jest`, `tsc`, `eslint`, `docker`, `helm` and similar. No command may be given by path.
 - **Read guard:** `~/.gradle` and the YJB-AI-tools reference repo removed from the allowed reads.
 - **Tests and probes:** cases and probe IDs changed from Gradle to npm (`BASH-BUILD-TEST`, `BASH-BUILD-NPX`, `BASH-BUILD-RUN`), and new cases for `restricted-documents/`.
 - **`settings.json`:** only the npm registry is allowed through the sandbox without a prompt, and commits, pushes and ways round commit signing are denied.
+- **First security audit:** `/security-audit` found 3 critical bypasses: a partly quoted heredoc delimiter, an npm option value read as the subcommand, and a `restricted-documents/` path in a different letter case. They're closed, along with 5 related heredoc bypasses, and covered by new cases in `test-guards.sh`. The report is `apps/api/docs/prototype/claude-exploration/security-audit_2026-12-23_1345.md`.
 
 Still to check:
 
