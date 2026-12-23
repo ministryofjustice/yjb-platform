@@ -169,3 +169,6 @@ prototypes/shared/scripts/.build/
 .claude/skills/open-knowledge-format/
 
 markdown.css
+
+# Python bytecode caches (for example from the guard hooks)
+__pycache__/
