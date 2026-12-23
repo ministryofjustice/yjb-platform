@@ -88,7 +88,8 @@ def read_roots():
 
 def in_allowed(path, cwd):
     target = os.path.realpath(os.path.join(cwd, os.path.expandvars(path)))
-    if "restricted-documents" in target.split(os.sep):
+    # Case-insensitive: on a case-insensitive disk RESTRICTED-DOCUMENTS/ is the same folder.
+    if "restricted-documents" in [p.casefold() for p in target.split(os.sep)]:
         return False  # no agent may change a restricted-documents/ folder
     for d in OPTS.write_dir:
         allowed = os.path.join(project_root(), d)
@@ -178,48 +179,73 @@ def check_git_list(sub, args):
         block(f"'git {sub} {positional[0]}' would create a {sub}; use 'git {sub} --list <pattern>' to list")
 
 
-def heredoc_start(line):
-    """(delimiter, quoted) of the first heredoc on the line, or None.
-    `<<` inside quotes or a comment, and `<<<` (a here-string), do not start one."""
-    quote, i = None, 0
+# A heredoc delimiter word: one bare name, or one name wholly in single or double quotes.
+HEREDOC_WORD = re.compile(r"(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+
+
+def odd_backslashes_at_end(line):
+    return (len(line) - len(line.rstrip("\\"))) % 2 == 1
+
+
+def heredocs(line):
+    """[(delimiter, quoted, strip_tabs)] for each heredoc the line opens, in order.
+    `<<` inside quotes or a comment, and `<<<` (a here-string), do not open one.
+    Bash takes the delimiter after quote removal, so only <<WORD, <<'WORD' and <<"WORD"
+    (and the <<- forms) are accepted: with any other word (<<"E"OF, <<E'OF', <<\\EOF) the
+    body would end at a line other than the one the guard looks for."""
+    found, quote, i = [], None, 0
     while i < len(line):
         ch = line[i]
         if quote:
-            if ch == quote:
+            if ch == quote[-1]:
                 quote = None
-            elif ch == "\\" and quote == '"':
+            elif ch == "\\" and quote in ('"', "$'"):
                 i += 1
         elif ch == "\\":
             i += 1
+        elif line.startswith("$'", i):
+            quote, i = "$'", i + 1  # ANSI-C quoting: \' does not end it
         elif ch in "'\"":
             quote = ch
         elif ch == "#" and (i == 0 or line[i - 1] in " \t;&|("):
-            return None  # the rest of the line is a comment
+            return found  # the rest of the line is a comment
         elif line.startswith("<<<", i):
             i += 2
         elif line.startswith("<<", i):
-            m = re.match(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1", line[i:])
-            if m:
-                return m.group(2), bool(m.group(1))
+            m = re.match(r"<<(-?)[ \t]*([^\s;&|<>()]*)", line[i:])
+            w = HEREDOC_WORD.fullmatch(m.group(2))
+            if not w:
+                block(f"heredoc delimiter '{m.group(2)}' is not allowed; use one plain word, "
+                      "unquoted or wholly quoted: <<EOF, <<'EOF' or <<\"EOF\"")
+            found.append((w.group(2), bool(w.group(1)), bool(m.group(1))))
+            i += m.end() - 1
         i += 1
-    return None
+    if quote:
+        block("a quote left open at the end of a line is not allowed")
+    return found
 
 
 def strip_heredocs(cmd):
     """Drop heredoc bodies (they are data, not commands); keep the opening line.
-    An unquoted delimiter (<<EOF) makes the shell expand $ and backticks in the body, so block those."""
+    A body ends only at a line that is exactly the delimiter (after leading tabs, for <<-), as in bash.
+    An unquoted delimiter (<<EOF) makes the shell expand $ and backticks in the body, and join a line
+    ending in a backslash to the next one, so block those."""
     lines, out, i = cmd.split("\n"), [], 0
     while i < len(lines):
-        out.append(lines[i])
-        start = heredoc_start(lines[i])
-        if start:
-            end, quoted = start
-            i += 1
-            while i < len(lines) and lines[i].strip() != end:
-                if not quoted and re.search(r"[$`]", lines[i]):
-                    block("an unquoted heredoc expands $ and backticks in its body; quote the delimiter (<<'EOF')")
-                i += 1
+        line = lines[i]
+        out.append(line)
         i += 1
+        if odd_backslashes_at_end(line):
+            block("line continuations (a backslash at the end of a line) are not allowed")
+        for end, quoted, strip_tabs in heredocs(line):
+            while i < len(lines):  # a body with no end line runs to the end of the input, as in bash
+                body = lines[i]
+                i += 1
+                if (body.lstrip("\t") if strip_tabs else body) == end:
+                    break
+                if not quoted and (re.search(r"[$`]", body) or odd_backslashes_at_end(body)):
+                    block("an unquoted heredoc expands $ and backticks in its body and joins lines ending "
+                          "in a backslash; quote the delimiter (<<'EOF')")
     return "\n".join(out)
 
 
@@ -249,7 +275,7 @@ def check_segment(seg, cwd):
     for m in re.finditer(r"(?<!<)<(?![<>&(])\s*([^\s;&|<>]+)", seg):
         check_read(m.group(1), cwd)
     seg_wo_redirs = re.sub(r"\d?>>?&?\s*[^\s;&|]+", " ", seg)
-    seg_wo_redirs = re.sub(r"<<-?\s*['\"]?[A-Za-z_][A-Za-z0-9_]*['\"]?", " ", seg_wo_redirs)
+    seg_wo_redirs = re.sub(r"<<-?[ \t]*(['\"]?)[A-Za-z_][A-Za-z0-9_]*\1", " ", seg_wo_redirs)  # as HEREDOC_WORD
     seg_wo_redirs = re.sub(r"<\s*[^\s;&|]+", " ", seg_wo_redirs)
 
     try:
@@ -292,13 +318,19 @@ def check_segment(seg, cwd):
     if cmd in BUILD_CMDS:
         block(f"'{cmd}' runs project code or tools, so read-only agents can't run it; "
               f"ask the user to run it: ! {shlex.join(words)}")
-    if cmd == "npm" and next((a for a in args if not a.startswith("-")), None) in NPM_RUNS_CODE:
-        block(f"'{shlex.join(words)}' runs project code or changes packages, so read-only agents can't run it; "
-              f"ask the user to run it: ! {shlex.join(words)}")
+    if cmd == "npm":
+        # The subcommand must come first: an option before it may take the next word as its value
+        # (npm --cache ls exec ...), so the first non-option word need not be the subcommand.
+        if not args or args[0].startswith("-"):
+            block("npm options before the subcommand are not allowed; put the subcommand first: "
+                  "npm <subcommand> [options]")
+        sub = args[0]
+        if sub in NPM_RUNS_CODE:
+            block(f"'{shlex.join(words)}' runs project code or changes packages, so read-only agents can't run it; "
+                  f"ask the user to run it: ! {shlex.join(words)}")
     if cmd == "npm" and "npm" in OPTS.extra_cmd:
         if any(a.startswith("-") and a.split("=")[0].endswith(NPM_BLOCKED_OPTS) for a in args):
             block(f"npm options {list(NPM_BLOCKED_OPTS)} change where npm connects or what config it reads")
-        sub = next((a for a in args if not a.startswith("-")), None)
         if sub in NPM_NETWORK and "fix" not in args:
             network(words)
         if sub not in NPM_READ:

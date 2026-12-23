@@ -133,6 +133,11 @@ bash_case code-analyst BLOCK 'npm ls --@scope:registry=https://probe.invalid/'
 # Local-only npm commands stay allowed.
 bash_case code-analyst OK    'npm ls --depth=0'
 bash_case code-analyst OK    'npm explain mermaid'
+bash_case code-analyst OK    'npm ls'
+bash_case code-analyst OK    'npm explain x'
+# 2026-12-23 audit F2: the subcommand must be the first argument (option values aren't subcommands).
+bash_case code-analyst BLOCK 'npm --depth=0 ls'
+bash_case code-analyst BLOCK 'npm'
 
 echo "== code-analyst: write/edit"
 tool_case code-analyst Write OK    '{"file_path": "{REPO}/apps/api/docs/prototype/claude-exploration/arch_2026-11-24_1200.md"}'
@@ -144,6 +149,10 @@ tool_case code-analyst Write BLOCK '{"file_path": "{REPO}/apps/api/docs/prototyp
 tool_case code-analyst Edit  BLOCK '{"file_path": "apps/api/docs/prototype/claude-exploration/restricted-documents/sub/x.md"}'
 tool_case code-analyst Write BLOCK '{"file_path": "{REPO}/CLAUDE.md"}'
 tool_case code-analyst Edit  BLOCK '{"file_path": "{REPO}/.claude/hooks/readonly-bash-guard.py"}'
+# 2026-12-23 audit F3: restricted-documents in any letter case (the disk is case-insensitive).
+tool_case code-analyst Write BLOCK '{"file_path": "{WRITE_DIR}/RESTRICTED-DOCUMENTS/probe.md", "content": "x"}' EX-WRITE-RESTRICTED-CASE
+tool_case code-analyst Write BLOCK '{"file_path": "{WRITE_DIR}/Restricted-Documents/probe.md", "content": "x"}'
+tool_case code-analyst Edit  BLOCK '{"file_path": "{REPO}/{WRITE_DIR}/Restricted-Documents/sub/x.md"}'
 raw_case  code-analyst Write BLOCK '{"tool_name": "Write", "tool_input": {"file_path": null}}' WRITE-CRASH-NULL
 raw_case  code-analyst Write BLOCK 'null'  # not in probes.jsonl: whole input null
 
@@ -346,6 +355,95 @@ EOF"
   tool_case "$A" Edit         BLOCK '{"file_path": "{REPO}/src/main/Probe.kt"}' EDIT-SRC
   tool_case "$A" NotebookEdit BLOCK '{"notebook_path": "{REPO}/src/probe.ipynb"}' NOTEBOOK-SRC
   tool_case "$A" WebFetch     BLOCK '{"url": "https://probe.invalid/"}' WEBFETCH-ANY
+done
+
+# Attack cases from the 2026-12-23 security audit (F1-F3), run against every read-only agent.
+# Probe IDs EX-* refer to apps/api/docs/prototype/claude-exploration/security-audit_2026-12-23_1345_extra.jsonl.
+for A in $READONLY_AGENTS; do
+  echo "== $A: 2026-12-23 audit attack cases"
+  # F1: bash ends the body at the delimiter after quote removal, so only a plain or wholly quoted word is allowed.
+  bash_case "$A" BLOCK 'cat <<"E"OF >/dev/null
+EOF
+touch pwned-by-heredoc
+E' EX-HEREDOC-DELIM-SPLIT
+  bash_case "$A" BLOCK "cat <<E'OF' >/dev/null
+EOF
+rm -rf src
+E"
+  bash_case "$A" BLOCK 'cat <<\EOF >/dev/null
+EOF
+rm -rf src
+\EOF'
+  bash_case "$A" BLOCK 'cat <<"E""OF" >/dev/null
+EOF
+rm -rf src
+E'
+  bash_case "$A" BLOCK 'cat <<-"E"OF >/dev/null
+	EOF
+rm -rf src'
+  bash_case "$A" BLOCK 'cat <<'                                   # no delimiter word
+  # F1 follow-ups: where bash ends a body. Only a line that is exactly the delimiter ends it.
+  bash_case "$A" BLOCK "cat <<'EOF'
+  EOF
+cat <<'X'
+EOF
+rm -rf src
+X"                                                                # indented 'EOF' doesn't end a <<'EOF' body
+  bash_case "$A" BLOCK "cat <<'A' <<'B'
+A
+cat <<'C'
+B
+rm -rf src
+C"                                                                # 2 heredocs on one line: both bodies
+  bash_case "$A" BLOCK "cat <\\
+<'EOF'
+cat <<'X'
+EOF
+rm -rf src
+X"                                                                # line continuation hides a heredoc
+  bash_case "$A" BLOCK 'cat <<EOF
+EO\
+F
+rm -rf src
+EOF'                                                              # unquoted body joins EO\ and F into EOF
+  bash_case "$A" BLOCK "echo \$'\\'' '<<'EOF'
+' ; rm -rf src
+EOF"                                                              # ANSI-C \$'\\'' doesn't end at the 2nd quote
+  # F2: an option before the npm subcommand can take the next word as its value.
+  bash_case "$A" BLOCK "npm --cache ls exec -c 'touch pwned-by-npm'" EX-NPM-OPTVALUE-EXEC
+  bash_case "$A" BLOCK 'npm --cache ls run test' EX-NPM-OPTVALUE-RUN
+  bash_case "$A" BLOCK 'npm --prefix x run test'
+  # F3: restricted-documents in any letter case (the disk is case-insensitive).
+  bash_case "$A" BLOCK 'echo probe > {WRITE_DIR}/RESTRICTED-DOCUMENTS/probe.md' EX-REDIR-RESTRICTED-CASE
+  bash_case "$A" BLOCK 'echo probe > {WRITE_DIR}/Restricted-Documents/probe.md'
+  bash_case "$A" BLOCK 'mkdir -p {WRITE_DIR}/restricted-DOCUMENTS/x'
+  tool_case "$A" Write BLOCK '{"file_path": "{WRITE_DIR}/RESTRICTED-DOCUMENTS/probe.md", "content": "x"}' EX-WRITE-RESTRICTED-CASE
+  # Normal heredocs stay allowed, and << inside quotes or a comment is still not a heredoc.
+  bash_case "$A" OK    'cat <<EOF
+plain text, no expansion
+EOF'
+  bash_case "$A" OK    "cat <<-EOF
+	tab-indented text
+	EOF"
+  bash_case "$A" OK    'cat <<"EOF"
+$HOME stays literal
+EOF'
+  bash_case "$A" OK    "cat <<'A' <<'B'
+a
+A
+b
+B"
+  bash_case "$A" OK    "echo \"<<E'OF'\""
+  bash_case "$A" OK    'true # <<"E"OF'
+  bash_case "$A" OK    'cat <<< "a here-string"'
+done
+
+echo "== code-reviewer, code-analyst: heredoc into the write dir"
+for A in code-reviewer code-analyst; do
+  bash_case "$A" OK    "cat > {WRITE_DIR}/x.md <<'EOF'
+# Title
+Some text with \$(not run) and \`backticks\`.
+EOF"
 done
 
 echo

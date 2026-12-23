@@ -30,7 +30,8 @@ def main():
         print("Blocked by write guard: hook input has no file path string.", file=sys.stderr)
         sys.exit(2)
     target = os.path.realpath(os.path.join(data.get("cwd") or root, path))
-    if "restricted-documents" in target.split(os.sep):
+    # Case-insensitive: on a case-insensitive disk RESTRICTED-DOCUMENTS/ is the same folder.
+    if "restricted-documents" in [p.casefold() for p in target.split(os.sep)]:
         print(f"Blocked by write guard: '{path}' is inside a restricted-documents/ folder, "
               "which no agent may change.", file=sys.stderr)
         sys.exit(2)
