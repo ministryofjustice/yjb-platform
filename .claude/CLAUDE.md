@@ -33,6 +33,15 @@ These apply in every mode, including auto mode and background jobs, and override
 
 - "Youth Offending Team" (YOT) is deprecated. Write "Youth Justice Service" (YJS), plural "YJSs", in prose, API names and identifiers (e.g. `yjs`, not `yot`).
 - Older documents, including the restricted documents, may still say YOT. Treat YOT and YJS as directly equivalent.
+- Treat initialisms as readable words where possible, and choose "a" or "an" by how the word is read: write "a SUI" (the nationwide single unique identifier for children), not "an SUI".
+- Write "nationwide single unique identifier for children" (SUI), never "national identity service", which could be misconstrued. The Children's Wellbeing and Schools Act 2026 provides for the SUI [User 2026-12-23].
+
+## Children's identifiers
+
+These facts are from Owen Blacker on 23 December 2026; cite them as `[User 2026-12-23]`.
+
+- Youth Justice records don't hold NHS numbers today. Changes in the next few years may require them to, so designs must work without NHS numbers for now, but leave room to add them.
+- It's very unlikely that a child would have no NHS number by the time they reach the youth justice system. Don't assume that every child has one, but expect a child without one to be very rare.
 - Keep source text exactly as written: direct quotes, sheet, table and heading names (e.g. AP03 'YOT Full List'), stage-type names ("Transfer YOT to YOT") and schema element names (`Originating_YOT`). Write YJS in the text around them.
 - Never edit the restricted documents to change this term.
 
