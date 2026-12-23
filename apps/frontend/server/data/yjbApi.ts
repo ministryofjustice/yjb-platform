@@ -1,5 +1,6 @@
 import { RestClient } from '@ministryofjustice/hmpps-rest-client'
-import { InputSentences, OutputCalculation } from '@yjb-platform/shared-types'
+import { InputSentences } from '@yjb-platform/shared-types'
+import { OutputCalculation } from '../types/outputCalculation'
 import logger from '../../logger'
 import config from '../config'
 

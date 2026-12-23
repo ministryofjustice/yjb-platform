@@ -1,9 +1,5 @@
-import {
-  OutputCalculation,
-  DtoEligibilityStatus,
-  AppliedAdjustmentStatus,
-  calcBreakdown,
-} from '@yjb-platform/shared-types'
+import { DtoEligibilityStatus, AppliedAdjustmentStatus, calcBreakdown } from '@yjb-platform/shared-types'
+import { OutputCalculation } from '../types/outputCalculation'
 
 export const sampleCalculationResult: OutputCalculation = {
   calculatedTerms: [
@@ -30,6 +26,14 @@ export const sampleCalculationResult: OutputCalculation = {
       },
     },
   ],
+  adjustments: {
+    remand: {
+      startDate: new Date('2026-06-14'),
+      endDate: new Date('2026-06-28'),
+      days: 15,
+    },
+    taggedBailDays: 0,
+  },
   effectiveDates: {
     totalNumberOfRemandAndTaggedBailDays: 0,
     sled: {
@@ -48,37 +52,8 @@ export const sampleCalculationResult: OutputCalculation = {
         message: '12 December 2026 minus 15 days',
       },
     },
-    TUSED: new Date('1970-01-01'),
+    TUSED: null,
   },
-  effectiveDatesPastAdjustments: [
-    {
-      adjustmentReason: 'remand',
-      adjustmentParameters: {
-        name: 'remand',
-        startDate: new Date('2026-06-14'),
-      },
-      pastEffectiveDates: {
-        totalNumberOfRemandAndTaggedBailDays: 0,
-        sled: {
-          data: new Date('2027-05-28'),
-          metadata: {
-            dayOfWeek: 'Friday',
-            status: AppliedAdjustmentStatus.not_applied,
-            message: ' No adjustments applied',
-          },
-        },
-        mtd: {
-          data: new Date('2026-12-12'),
-          metadata: {
-            dayOfWeek: 'Saturday',
-            status: AppliedAdjustmentStatus.not_applied,
-            message: ' No adjustments applied',
-          },
-        },
-        TUSED: new Date('1970-01-01'),
-      },
-    },
-  ],
   ltd: {
     data: new Date('2026-12-27'),
     metadata: {
@@ -104,7 +79,6 @@ export const sampleCalculationResult: OutputCalculation = {
     },
   },
   unusedAdjustmentDays: 0,
-  remandPeriodDays: 15,
 }
 
 export const termDates = {
@@ -169,6 +143,14 @@ export const sampleCalculationResult2: OutputCalculation = {
       },
     },
   ],
+  adjustments: {
+    remand: {
+      startDate: new Date('2026-06-13'),
+      endDate: new Date('2026-06-27'),
+      days: 15,
+    },
+    taggedBailDays: 0,
+  },
   effectiveDates: {
     totalNumberOfRemandAndTaggedBailDays: 0,
     sled: {
@@ -187,37 +169,8 @@ export const sampleCalculationResult2: OutputCalculation = {
         message: '11 December 2026 minus 15 days',
       },
     },
-    TUSED: new Date('1970-01-01'),
+    TUSED: null,
   },
-  effectiveDatesPastAdjustments: [
-    {
-      adjustmentReason: 'remand',
-      adjustmentParameters: {
-        name: 'remand',
-        startDate: new Date('2026-06-14'),
-      },
-      pastEffectiveDates: {
-        totalNumberOfRemandAndTaggedBailDays: 0,
-        sled: {
-          data: new Date('2027-05-27'),
-          metadata: {
-            dayOfWeek: 'Thursday',
-            status: AppliedAdjustmentStatus.not_applied,
-            message: ' No adjustments applied',
-          },
-        },
-        mtd: {
-          data: new Date('2026-12-11'),
-          metadata: {
-            dayOfWeek: 'Friday',
-            status: AppliedAdjustmentStatus.not_applied,
-            message: ' No adjustments applied',
-          },
-        },
-        TUSED: new Date('1970-01-01'),
-      },
-    },
-  ],
   ltd: {
     data: new Date('2026-12-26'),
     metadata: {
@@ -243,7 +196,6 @@ export const sampleCalculationResult2: OutputCalculation = {
     },
   },
   unusedAdjustmentDays: 0,
-  remandPeriodDays: 15,
 }
 
 export const breakdownObj2: Record<string, string> = {

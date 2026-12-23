@@ -1,4 +1,5 @@
-import { DtoEligibilityStatus, OutputCalculation } from '@yjb-platform/shared-types'
+import { DtoEligibilityStatus } from '@yjb-platform/shared-types'
+import { OutputCalculation } from '../types/outputCalculation'
 import CalculationResultPresenter from './calculationResultPresenter'
 import { sampleCalculationResult } from '../testutils/sampleObjects'
 
@@ -16,9 +17,31 @@ describe('calculationResultPresenter', () => {
   })
 
   it('says "1 day" rather than "1 days" for a single day of remand', () => {
-    const oneDayOfRemand: OutputCalculation = { ...sampleCalculationResult, remandPeriodDays: 1 }
+    const oneDayOfRemand: OutputCalculation = {
+      ...sampleCalculationResult,
+      adjustments: {
+        ...sampleCalculationResult.adjustments,
+        remand: { startDate: new Date('2026-06-28'), endDate: new Date('2026-06-28'), days: 1 },
+      },
+    }
 
     expect(new CalculationResultPresenter().present(oneDayOfRemand).periods.remandPeriod).toBe('1 day')
+  })
+
+  it('formats the remand period breakdown from the remand start and end dates', () => {
+    expect(breakdownObj.remandPeriodBreakdown).toBe('14 June 2026 to 28 June 2026')
+  })
+
+  it('shows 0 days and no remand breakdown when the child was not on remand', () => {
+    const noRemand: OutputCalculation = {
+      ...sampleCalculationResult,
+      adjustments: { remand: null, taggedBailDays: 0 },
+    }
+
+    const presented = new CalculationResultPresenter().present(noRemand)
+
+    expect(presented.periods.remandPeriod).toBe('0 days')
+    expect(presented.breakdownObj.remandPeriodBreakdown).toBe('')
   })
 
   it('formats the term SLED and MTD from their metadata', () => {

@@ -275,7 +275,7 @@ describe('DtoService', () => {
   })
 
   describe('calculateDTO', () => {
-    it('should return expected OutputCalculation object', () => {
+    it('should pass the payload to the API client', () => {
       const inputData: InputSentences = {
         offenderName: 'William Gates',
         erdEligible: true,

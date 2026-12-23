@@ -1,6 +1,5 @@
-import { UTCDate } from '@date-fns/utc'
-import { subDays } from 'date-fns'
-import { OutputCalculation, calcBreakdown, AdjustmentTypes, formatUkDate, pluralise } from '@yjb-platform/shared-types'
+import { calcBreakdown, formatUkDate, pluralise } from '@yjb-platform/shared-types'
+import { OutputCalculation } from '../types/outputCalculation'
 
 export type CalculationResultObj = {
   breakdownObj: calcBreakdown
@@ -15,17 +14,11 @@ type DateMetadata = { dayOfWeek?: string; message: string }
 
 export default class CalculationResultPresenter {
   present(calculationResult: OutputCalculation): CalculationResultObj {
-    const { calculatedTerms, effectiveDates, effectiveDatesPastAdjustments, etd, ltd, erd } = calculationResult
+    const { calculatedTerms, adjustments, effectiveDates, etd, ltd, erd } = calculationResult
     const term = calculatedTerms[0]
 
-    const remandAdjustmentRecord = effectiveDatesPastAdjustments[0]
-    const remandBreakdown =
-      remandAdjustmentRecord?.adjustmentParameters.name === AdjustmentTypes.remand
-        ? // remand ends the day before the sentence starts
-          `${formatUkDate(remandAdjustmentRecord.adjustmentParameters.startDate)} to ${formatUkDate(
-            subDays(new UTCDate(term.inputSentence.from), 1),
-          )}`
-        : ''
+    const { remand } = adjustments
+    const remandBreakdown = remand ? `${formatUkDate(remand.startDate)} to ${formatUkDate(remand.endDate)}` : ''
 
     const breakdownObj: calcBreakdown = {
       termLengthBreakdown: `from ${formatUkDate(term.inputSentence.from)} to ${formatUkDate(effectiveDates.sled.data)}`,
@@ -61,7 +54,7 @@ export default class CalculationResultPresenter {
       periods: {
         termLength: `${term.inputSentence.durationMonths} months (${pluralise(term.totalDaysInTerm, 'day')})`,
         custodialPeriod: pluralise(term.totalDaysMTD, 'day'),
-        remandPeriod: pluralise(calculationResult.remandPeriodDays, 'day'),
+        remandPeriod: pluralise(remand?.days ?? 0, 'day'),
       },
       calculationResultString: JSON.stringify(calculationResult),
     }

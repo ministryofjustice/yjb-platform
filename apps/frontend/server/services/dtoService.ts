@@ -1,7 +1,6 @@
 import {
   InputIndividualSentence,
   InputSentences,
-  OutputCalculation,
   RemandAdjustment,
   dtoDurationMonthsSchema,
   dtoTaggedBailDaysSchema,
@@ -12,6 +11,7 @@ import {
   ValidationErrorMessages,
   formatUkDate,
 } from '@yjb-platform/shared-types'
+import { OutputCalculation } from '../types/outputCalculation'
 import YjbApiClient from '../data/yjbApi'
 import DtoParseResult, { FieldError, ParsedDtoForm } from './helpers/dtoParseResult'
 

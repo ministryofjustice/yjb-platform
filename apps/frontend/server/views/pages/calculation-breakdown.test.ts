@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio'
-import { OutputCalculation } from '@yjb-platform/shared-types'
+import { OutputCalculation } from '../../types/outputCalculation'
 import createNunjucksTestSetup from '../../testutils/nunjucksSetup'
 import { sampleCalculationResult, breakdownObj, termDates, resultDates, periods } from '../../testutils/sampleObjects'
 import { CalculationBreakdownInputData } from '../../routes/calculate'
