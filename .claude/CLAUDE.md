@@ -27,7 +27,7 @@ These apply in every mode, including auto mode and background jobs, and override
 
 - Markdown you write or edit must pass [markdownlint](https://github.com/DavidAnson/markdownlint), using the repo-root `.markdownlint.jsonc`: the defaults with MD013 (line length) turned off, because wide tables can't be wrapped. Look for override files in subfolders too (`.markdownlint.json[c]`, `.markdownlint.yaml`, `.markdownlint-cli2.*`), since they apply to their folder and below.
 - The rules most often broken are MD032 (blank line before and after lists, including `>` lines inside blockquotes), MD036 (a bold line used as a heading; end it with a colon or make it a real heading) and MD024 (repeated heading text).
-- Lint after editing. `markdownlint-cli2` and `markdownlint-cli` have failed here (finding 0 files, or printing only the usage text). Instead, install the `markdownlint` library in a scratch folder and call `lint({ files, config })` from `markdownlint/sync`.
+- Lint after editing, with `npm run lint:md -- <files>` from the repo root (or `npm run lint:md` for every Markdown file). It runs `scripts/lint-markdown.mjs`, which uses the `markdownlint` library and builds each file's config from every `.markdownlint.jsonc` between the repo root and the file's folder, so a subfolder's config amends the rules for that subfolder only. Run on every file, it skips `node_modules/`, `.git/`, `.claude/` and any `restricted-documents/` folder. If `node_modules/` is missing, run `npm install` first; if that fails because `~/.npm` holds root-owned files, use `npm install --cache "$TMPDIR/npm-cache"`. Don't use `markdownlint-cli2` or `markdownlint-cli`: they have failed here (finding 0 files, or printing only the usage text).
 
 ## Terminology
 
