@@ -36,6 +36,20 @@ These apply in every mode, including auto mode and background jobs, and override
 - Treat initialisms as readable words where possible, and choose "a" or "an" by how the word is read: write "a SUI" (the nationwide single unique identifier for children), not "an SUI".
 - Write "nationwide single unique identifier for children" (SUI), never "national identity service", which could be misconstrued. The Children's Wellbeing and Schools Act 2026 provides for the SUI [User 2026-12-23].
 
+## Agents
+
+Use the agents in `.claude/agents/` (described in `.claude/README.md`) like this:
+
+- **`code-reviewer`:** checks drafts, patches and reports, as the independent auditor.
+- **`evidence-collector`:** gathers facts and checks citations.
+- **`software-architect`:** reviews API designs and compares approaches.
+- **`code-analyst`:** only for real code audits and analysis reports.
+- **`software-engineer`:** only when the user asks for it by name. It has every tool and no guard hooks.
+- **`general-purpose`:** writes unattended drafts, for example overnight.
+- **`Plan`:** reads anything outside this repo, because the guarded agents can read only the repo, `~/.npm`, `~/.cache/puppeteer` and `/tmp`. Brief it to stay within the folder named and not to write anything.
+
+Every brief must carry this file's documentation rules: cite every fact, mark speculation with ⚠️, write in GOV.UK style, and stop at any classification marking above OFFICIAL. The guarded agents can't run `npm run lint:md`, so lint their output yourself.
+
 ## Children's identifiers
 
 These facts are from Owen Blacker on 23 December 2026; cite them as `[User 2026-12-23]`.
