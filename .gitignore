@@ -163,3 +163,7 @@ tmp/
 .grill-me/
 # prototype render script bundles
 prototypes/shared/scripts/.build/
+
+# Skills installed from upstream Made Tech repos by alan (not committed)
+.claude/skills/grill-me/
+.claude/skills/open-knowledge-format/

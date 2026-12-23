@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.kube/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.netrc)",
+      "Read(**/.env*)",
+      "Bash(git commit *)",
+      "Bash(git -c *)",
+      "Bash(git * --no-gpg-sign*)",
+      "Bash(git config *gpgsign*)",
+      "Bash(git config *gpg.*)",
+      "Bash(git config *signingkey*)",
+      "Bash(git push *)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": false,
+    "network": {
+      "allowedDomains": [
+        "registry.npmjs.org"
+      ]
+    }
+  }
+}
