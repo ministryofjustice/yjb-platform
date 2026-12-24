@@ -17,9 +17,11 @@ services:
       test: ["CMD", "sh", "-c", "echo > /dev/tcp/localhost/3000"]
     environment:
       - PRODUCT_ID=UNASSIGNED
-      # default is the Node API; to use the CRDS-backed API running on the host:
-      #   API_URL=http://host.docker.internal:8089/yjp/dto docker compose up -d --build ui
+      # default is the Node API; to use the CRDS-backed API running in Docker on the host (port 8091),
+      # with the fixed local token that stands in for real auth:
+      #   API_URL=http://host.docker.internal:8091/yjp/dto API_TOKEN=<token> docker compose up -d --build ui
       - API_URL=${API_URL:-http://api:3001}
+      - API_TOKEN=${API_TOKEN:-}
   api:
     build:
       context: .

@@ -25,6 +25,8 @@ export default {
   apis: {
     yjbApi: {
       url: get('API_URL', 'http://localhost:3001', requiredInProduction),
+      // Placeholder for real auth: a fixed bearer token sent with every call. Empty sends no token (Node API).
+      token: get('API_TOKEN', ''),
       healthPath: '/health/ping',
       timeout: {
         response: Number(get('EXAMPLE_API_TIMEOUT_RESPONSE', 5000)),

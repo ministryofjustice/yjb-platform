@@ -14,7 +14,10 @@ export default class YjbApiClient extends RestClient {
   }
 
   async calculateDtoSentence(payload: InputSentences): Promise<OutputCalculation> {
-    const result: Promise<OutputCalculation> = this.post({ path: '/calculations', data: payload })
+    const result: Promise<OutputCalculation> = this.post(
+      { path: '/calculations', data: payload },
+      config.apis.yjbApi.token || undefined,
+    )
 
     return result
   }
