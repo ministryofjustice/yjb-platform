@@ -1,0 +1,97 @@
+Let the `201` from `createStage` optionally carry a notification about
+another organisation's partial Stage, in
+apps/api/docs/prototype/swagger.yaml
+
+Generated on 2026-12-24, against the swagger.yaml committed in 2075ea1.
+Apply from the repository root:
+
+  git apply apps/api/docs/prototype/claude-exploration/api-patch-011-create-stage-notification.patch
+
+Found while going through review item R9 on the UI summaries
+(`data-sync-ui-summaries.md`, step 19). `createStage` returned only the
+new `stageid`, its `ETag` and a `Location` header. So a YJS user who
+starts a Stage while the secure establishment already has one open
+isn't told until their first `PATCH` (step 21), and may have entered
+data by then. Notifications came only on `PATCH` responses [User
+2026-11-26]. The user decided [User 2026-12-24] that the `POST`
+response may optionally provide a notification, using "MAY" as RFC 2119
+defines it. So:
+
+1. The `createStage` description gets a "Notifications" paragraph: the
+   `201` MAY include a `notification`, under the same rule as
+   `updateStage` (another organisation's partial Stage for this child is
+   new to the caller's organisation, or has been saved since it was last
+   told).
+2. The `201` response body gets an optional `notification` property, a
+   `Notification` (`message` and `contact`), and its description
+   mentions it.
+3. The "Notifications" paragraph in `updateStage` says that the `201`
+   from `createStage` may also carry one. `PUT` responses still carry
+   none.
+
+Knock-on effects, stated in the description:
+
+- Because it's a MAY, a CMS mustn't rely on the notification at create
+  time, and should still expect one on its first `PATCH`.
+- The existing rule "once told, the caller hears nothing more about that
+  Stage until it's saved again" means that if the `201` carries the
+  notification, the first `PATCH` may return `204` instead of `200`.
+  In the data-sync sequence diagram, step 21's notification would then
+  move to step 19, unless the secure establishment saves again in
+  between.
+
+Not changed:
+
+- The status code stays `201 Created`. A `201` already has a body, so
+  the notification is an optional property, not a separate `200`/`204`
+  split as on `updateStage`.
+- ⚠️ Open: when the platform would choose to leave the notification
+  out. The MAY leaves it to the implementation. If it's always
+  included when the rule applies, a SHOULD might be clearer.
+- The sequence diagram and its exports aren't changed by this patch.
+- `swagger-doc.html` still needs regenerating after applying it.
+
+Checked: the patch applies cleanly; the result parses as YAML; and
+`redocly lint --extends recommended` gives the same 11 errors and 1
+warning before and after, so it adds no new ones.
+
+--- a/apps/api/docs/prototype/swagger.yaml
++++ b/apps/api/docs/prototype/swagger.yaml
+@@ -284,6 +284,8 @@
+         - An organisation may have only one partial Stage for each child at a time. A second request from the same organisation is refused, citing GE034. The one exception is a Stage of the Review type, which the organisation may open alongside its partial Stage while it is taking in a Stage that another organisation has completed. It completes the Review Stage first, then rebases its other partial Stage onto it. ⚠️ Inferred, not confirmed: at most one such Review Stage at a time, and only while another organisation's completed Stage is still to be taken in.
+ 
+         To replace a Stage that was rejected during caretaking review, set `supersedes` to the URI of the rejected Stage.
++
++        **Notifications.** The `201` response MAY include a `notification`, under the same rule as `PATCH` (`updateStage`): when another organisation's partial Stage for this child is new to the caller's organisation, or has been saved since the caller's organisation was last told about it. This lets the CMS tell the user straight away that another organisation is also working on a Stage for this child, before they start entering data. "MAY" is used as defined in RFC 2119: the platform may leave the notification out, so a CMS must not rely on getting one here, and should still expect one on its first `PATCH`. Once the caller's organisation has been told, it hears nothing more about that Stage until it's saved again, so a `notification` in this response means that the first `PATCH` may return `204`.
+ 
+         It is not possible to create a Stage for a child who is not already known to be in the system. If the child's `ypid` is not known, then the client must first search for the child using `GET /children` or `POST /children/search`, and if the child is not found, create the child using `POST /children`. Once the child is created, the client can then create a Stage for that child using this endpoint.
+       requestBody:
+@@ -319,7 +321,7 @@
+           description: |
+             Created
+ 
+-            For a child who is already known to the system, this will return the `stageid` of the newly-created Stage, which can then be used to subsequently update that Stage.
++            For a child who is already known to the system, this will return the `stageid` of the newly-created Stage, which can then be used to subsequently update that Stage. It MAY also include a `notification` about another organisation's partial Stage for this child (see "Notifications" above).
+           headers:
+             ETag:
+               $ref: "#/components/headers/ETag"
+@@ -335,6 +337,10 @@
+                 properties:
+                   stageid:
+                     $ref: "#/components/schemas/StageId"
++                  notification:
++                    allOf:
++                      - $ref: "#/components/schemas/Notification"
++                    description: Optional. Present only when another organisation's partial Stage for this child is new to the caller's organisation, or has been saved since it was last told, and the platform chooses to include it.
+         '400':
+           $ref: "#/components/responses/BadRequestChildDetails"
+         '404':
+@@ -401,7 +407,7 @@
+       description: |
+         This endpoint saves a partial update to an existing partial Stage. The request body must include at least one property to update. The response will be `204 No Content`, or `200 OK` with a notification message about another organisation's partial Stage for this child, or an error response.
+ 
+-        **Notifications.** The platform sends a notification when another organisation's partial Stage for this child is new to the caller's organisation, or has been saved since the caller's organisation was last told about it. Once told, the caller hears nothing more about that Stage until it's saved again. A notification says that the Stage exists or has changed, never what's in it. `PUT` responses carry no notification.
++        **Notifications.** The platform sends a notification when another organisation's partial Stage for this child is new to the caller's organisation, or has been saved since the caller's organisation was last told about it. Once told, the caller hears nothing more about that Stage until it's saved again. A notification says that the Stage exists or has changed, never what's in it. The `201` response from `POST` (`createStage`) may also carry one, under the same rule. `PUT` responses carry no notification.
+ 
+         **Concurrency.** The request must include an `If-Match` header with the Stage's current `ETag`. If the `ETag` is out of date because another organisation's change reached the platform first, the platform rebases this change onto the current version:
+ 

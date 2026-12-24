@@ -1,0 +1,76 @@
+Make the `completed` and `completed_shared` definitions in `StageStatus`
+fit a shared Stage that is accepted, in apps/api/docs/prototype/swagger.yaml
+
+Generated on 2026-12-24, against the swagger.yaml committed in 2075ea1.
+Independent of patch 011: either can be applied first. Apply from the
+repository root:
+
+  git apply apps/api/docs/prototype/claude-exploration/api-patch-012-stage-status-definitions.patch
+
+Found while going through review item R12 on the UI summaries
+(`data-sync-ui-summaries.md`, step 39). When the reviewing organisation
+accepts a shared Stage, "the stage becomes `completed` and the sender
+is notified" (proposed-transfer-api.yaml, `POST
+/children/{ypid}/assetplus/stages/{stageid}/reviews`, "Accept"; AP02
+L887 SE014). But `StageStatus` defined `completed` as "complete, and
+not shared with another organisation", and called `completed_shared`
+"final", so an accepted Stage fitted neither. The user asked for a
+patch [User 2026-12-24].
+
+The move from `completed_shared` to `completed` is what AP02 specifies:
+"If a transfer is accepted, the status of the stage changes to
+'Completed'" (AP02 L864 YY022, L887 SE014), and in 3-way sharing "The
+stage is only 'completed' once all parties have accepted the update"
+(AP02 L896 SE024). `completed_shared` corresponds to AP02's
+'Completed – Transferred', and `completed_rejected` to 'Completed –
+rejected' (AP02 L857 YY025, L883 SE016). So the transition is aligned
+with the original specification; only our definition of `completed`
+was wrong. So:
+
+1. `completed` now covers both cases: a Stage never shared for review,
+   and a shared Stage that the reviewer accepted. It says that the
+   Stage's history records which, through the `shared` and
+   `review_accepted` events (proposed-transfer-api.yaml
+   `StageHistoryEvent`).
+2. `completed_shared` keeps "final", but says what's final: its
+   content, which the organisation that completed it can't reopen or
+   change (proposed-transfer-api.yaml, "No reopen"; User 2026-11-23
+   Q10). It also says that its status changes once, when the review is
+   decided: to `completed` if accepted, or `completed_rejected` if
+   rejected (the "Accept" and "Reject" bullets on the reviews route).
+
+Not changed:
+
+- The enum values. No status is added or removed, so clients aren't
+  affected.
+- No status is added for an accepted shared Stage. AP02 has none
+  either: an accepted Stage is simply 'Completed' (AP02 L864 YY022,
+  L887 SE014), so a separate value would depart from it. Whether a
+  `completed` Stage was shared is in its history.
+- "Final" is a recorded departure from AP02, not a different use of a
+  status: AP02 lets a user re-open a 'Completed – Transferred' Stage,
+  which "changes the status to 'in-progress'" (AP02 L858 YY026), and
+  the design doesn't (proposed-transfer-api.yaml, "No reopen"; User
+  2026-11-23 Q10). AP02's 'Completed - awaiting Transfer' has no
+  equivalent, by an earlier decision (api-scope-and-options.md Q10;
+  User 2026-11-23 Q7).
+- `swagger-doc.html` still needs regenerating after applying it.
+
+Checked: the patch applies cleanly; the result parses as YAML; and
+`redocly lint --extends recommended` gives the same 11 errors and 1
+warning as before, so it adds no new ones.
+
+--- a/apps/api/docs/prototype/swagger.yaml
++++ b/apps/api/docs/prototype/swagger.yaml
+@@ -1093,9 +1093,9 @@
+         - completed_rejected
+       description: |
+         - `in_progress`: a partial Stage. A Stage stays partial until the platform accepts it as complete, even if every sign-off in the CMS is done.
+-        - `completed`: complete, and not shared with another organisation.
++        - `completed`: complete. Either it was never shared with another organisation for review, or it was shared during a caretaking arrangement and the reviewing organisation accepted it. Its history records whether it was shared and accepted.
+         - `cancelled`: cancelled while partial. Kept in history, but hidden from default lists.
+-        - `completed_shared`: completed during a caretaking arrangement, and shared with the other organisation for review. This is final: it can't be reopened.
++        - `completed_shared`: completed during a caretaking arrangement, and shared with the other organisation for review. Its content is final: the organisation that completed it can't reopen or change it. Its status changes once when the review is decided: to `completed` if it's accepted, or to `completed_rejected` if it's rejected.
+         - `completed_rejected`: rejected in caretaking review. Kept as a read-only record, and replaced by a new Stage that `supersedes` it.
+     StageStatusResponse:
+       type: object

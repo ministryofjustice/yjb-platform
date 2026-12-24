@@ -285,6 +285,8 @@ paths:
 
         To replace a Stage that was rejected during caretaking review, set `supersedes` to the URI of the rejected Stage.
 
+        **Notifications.** The `201` response MAY include a `notification`, under the same rule as `PATCH` (`updateStage`): when another organisation's partial Stage for this child is new to the caller's organisation, or has been saved since the caller's organisation was last told about it. This lets the CMS tell the user straight away that another organisation is also working on a Stage for this child, before they start entering data. "MAY" is used as defined in RFC 2119: the platform may leave the notification out, so a CMS must not rely on getting one here, and should still expect one on its first `PATCH`. Once the caller's organisation has been told, it hears nothing more about that Stage until it's saved again, so a `notification` in this response means that the first `PATCH` may return `204`.
+
         It is not possible to create a Stage for a child who is not already known to be in the system. If the child's `ypid` is not known, then the client must first search for the child using `GET /children` or `POST /children/search`, and if the child is not found, create the child using `POST /children`. Once the child is created, the client can then create a Stage for that child using this endpoint.
       requestBody:
         required: true
@@ -319,7 +321,7 @@ paths:
           description: |
             Created
 
-            For a child who is already known to the system, this will return the `stageid` of the newly-created Stage, which can then be used to subsequently update that Stage.
+            For a child who is already known to the system, this will return the `stageid` of the newly-created Stage, which can then be used to subsequently update that Stage. It MAY also include a `notification` about another organisation's partial Stage for this child (see "Notifications" above).
           headers:
             ETag:
               $ref: "#/components/headers/ETag"
@@ -335,6 +337,10 @@ paths:
                 properties:
                   stageid:
                     $ref: "#/components/schemas/StageId"
+                  notification:
+                    allOf:
+                      - $ref: "#/components/schemas/Notification"
+                    description: Optional. Present only when another organisation's partial Stage for this child is new to the caller's organisation, or has been saved since it was last told, and the platform chooses to include it.
         '400':
           $ref: "#/components/responses/BadRequestChildDetails"
         '404':
@@ -401,7 +407,7 @@ paths:
       description: |
         This endpoint saves a partial update to an existing partial Stage. The request body must include at least one property to update. The response will be `204 No Content`, or `200 OK` with a notification message about another organisation's partial Stage for this child, or an error response.
 
-        **Notifications.** The platform sends a notification when another organisation's partial Stage for this child is new to the caller's organisation, or has been saved since the caller's organisation was last told about it. Once told, the caller hears nothing more about that Stage until it's saved again. A notification says that the Stage exists or has changed, never what's in it. `PUT` responses carry no notification.
+        **Notifications.** The platform sends a notification when another organisation's partial Stage for this child is new to the caller's organisation, or has been saved since the caller's organisation was last told about it. Once told, the caller hears nothing more about that Stage until it's saved again. A notification says that the Stage exists or has changed, never what's in it. The `201` response from `POST` (`createStage`) may also carry one, under the same rule. `PUT` responses carry no notification.
 
         **Concurrency.** The request must include an `If-Match` header with the Stage's current `ETag`. If the `ETag` is out of date because another organisation's change reached the platform first, the platform rebases this change onto the current version:
 
@@ -1093,9 +1099,9 @@ components:
         - completed_rejected
       description: |
         - `in_progress`: a partial Stage. A Stage stays partial until the platform accepts it as complete, even if every sign-off in the CMS is done.
-        - `completed`: complete, and not shared with another organisation.
+        - `completed`: complete. Either it was never shared with another organisation for review, or it was shared during a caretaking arrangement and the reviewing organisation accepted it. Its history records whether it was shared and accepted.
         - `cancelled`: cancelled while partial. Kept in history, but hidden from default lists.
-        - `completed_shared`: completed during a caretaking arrangement, and shared with the other organisation for review. This is final: it can't be reopened.
+        - `completed_shared`: completed during a caretaking arrangement, and shared with the other organisation for review. Its content is final: the organisation that completed it can't reopen or change it. Its status changes once when the review is decided: to `completed` if it's accepted, or to `completed_rejected` if it's rejected.
         - `completed_rejected`: rejected in caretaking review. Kept as a read-only record, and replaced by a new Stage that `supersedes` it.
     StageStatusResponse:
       type: object
