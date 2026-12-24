@@ -13,6 +13,20 @@ Written for Owen Blacker, who hasn't read the report yet. The report, `person-st
 
 > ⚠️ Speculation: the tasks, their sizes, priorities and dependencies, and the suggested patch names are Claude's proposals. They don't come from a source, except where cited.
 
+## Update of 24 December 2026
+
+Owen answered Q1–Q9 on 24 December 2026 [User 2026-12-24; report "Questions for Owen"]. This list keeps its numbering and order; the "Status" columns in the summary and question tables show what changed. In short:
+
+- **Ready to start:** T4 and T5 (Q2, Q4) and T8 (Q1).
+- **On hold:** T10, T17 and T19, because YJP will neither supply nor consume `Person` records for now (Q3).
+- **Dropped:** T16, because the latest completed Stage wins and there will be no person-level update (Q8). ⚠️ This leaves duplicates draft gap 4, that a child's details can't be corrected, open.
+- **Drafted:** T12, as `person-standard-feedback-for-mais-2026-12-24.md`, for Owen to share with his MAIS contacts. It leaves out the date-of-birth accuracy encoding, which Owen expects to align with MAIS, and G28.
+- **Done:** T7, as `api-patch-010-uprn-usrn-strings.patch`, which Owen applied on 24 December 2026 [User 2026-12-24]. Ordnance Survey gives the UPRN as an integer of size 12 and the USRN as size 8 [OS AddressBase, Address; OS AddressBase Premium, Street (Type 11 Record)], which settles the pattern lengths without waiting for T3. A UPRN may have leading zeros, but a USRN never does [User 2026-12-24]. The OS Places API takes `uprn` as an integer, so a padded and an unpadded UPRN are the same [OS Places API, UPRN; User 2026-12-24].
+- **Partly done:** T3. The standard was read in full at `8719d35` on 24 December 2026, and G1–G27 hold, with one correction: the README does give an effective date [README.md L7], so G18's "no date" means no date by which systems must conform. Checking for a newer version and the outside facts is still to do.
+- **Passed to YJB:** the identifier-system registers (Q2) and the v12 `Sex` codes (Q5), as Q28 and Q29 in `api-scope-and-options.md`.
+- **Still unconfirmed:** F3's rule that an export carries only the NHS number is Claude's inference from "only the SUI crosses domains", not something Owen said. It matters less while there are no exports (Q3).
+- **For the risk log:** treating the SUI as the NHS number now, as MAIS did (Q4).
+
 ## Executive summary
 
 This list turns the report's 17 misalignments, 11 recommendations and the standard's gaps that affect us into 19 tasks: 9 to do now, 7 before the standard comes into force and 3 for later, and every misalignment has at least one task. Owen's constraint of 23 December 2026 changes 3 recommendations: the youth justice identifiers in R1 stay inside youth justice, an export under R2 carries only the NHS number (so a child without one can't be exported as a conformant `Person`), and the person URI in R4 contains the `ypid`, so it mustn't be exported either [User 2026-12-23]. Two answers gate most of the NHS-number work: whether YJP has its own legal basis to hold and trace NHS numbers, which is open for YJB and MoJ, and what the v12 sex codes mean, which only YJB can say. The API also already accepts a SUI in a querystring, before that legal basis is settled. Start with T1–T5: send those 2 questions, verify the report's second-hand facts about the standard, decide the identifier systems and the cross-domain rule, and patch `IdentifierArray` to key identifiers by system.
@@ -96,27 +110,27 @@ Tasks are ordered by priority, then by dependency, so that every task comes afte
 
 ### Summary
 
-| Task | Title | Priority | Size | Depends on | Answer first |
-| --- | --- | --- | --- | --- | --- |
-| T1 | Ask YJB and MoJ about YJP's legal basis for NHS numbers | Now | S | None | None |
-| T2 | Ask YJB what the v12 sex and ethnicity values mean | Now | S | None | Q5 |
-| T3 | Verify the report's facts, and check for a newer version of the standard | Now | M | None | None |
-| T4 | Decide the identifier systems, their owner and the cross-domain rule | Now | S | None | Q2, Q4 |
-| T5 | Key identifiers by system in `IdentifierArray` | Now | M | T4 | Q2, Q4 |
-| T6 | Keep identifiers, especially NHS numbers, out of URLs | Now | M | T5 | None |
-| T7 | Fix the `UPRN` and `USRN` types | Now | S | T3 | None |
-| T8 | Pin the standard's version in the spec | Now | S | T3 | Q1 |
-| T9 | Publish the sex, gender and ethnicity code lists, and the v12 mapping | Now | M | T2, T3 | Q5 |
-| T10 | Write export rules for a conformant `Person` | Before in force | M | T1, T3, T4, T5, T8, T9 | Q3, Q6 |
-| T11 | Add a person resource for use inside youth justice | Before in force | M | T5 | None |
-| T12 | Send feedback to the standard's maintainers | Before in force | S | T3 | Q9 |
-| T13 | Names: several preferred names, `use` and aliases | Before in force | S | None | None |
-| T14 | Addresses: several, with use, period and "no fixed abode" | Before in force | M | T7 | None |
-| T15 | Hold people as structured values, not strings | Before in force | M | None | None |
-| T16 | Add a person-level update with history | Before in force | L | T5, T11, T13, T14 | Q8 |
-| T17 | Add an optional `Deceased` | Later | S | T10 | Q3 |
-| T18 | Map connected people when drafting `Stage.data` | Later | M | T15 | Q7 |
-| T19 | Decide on a JSON-LD export form | Later | M | T10, T11 | Q3 |
+| Task | Title | Priority | Size | Depends on | Answer first | Status (24 December 2026) |
+| --- | --- | --- | --- | --- | --- | --- |
+| T1 | Ask YJB and MoJ about YJP's legal basis for NHS numbers | Now | S | None | None | Open |
+| T2 | Ask YJB what the v12 sex and ethnicity values mean | Now | S | None | Q5 | Waiting for YJB: who can confirm isn't known (Q5; api-scope Q29) |
+| T3 | Verify the report's facts, and check for a newer version of the standard | Now | M | None | None | Partly done: standard checked at `8719d35`; newer version and outside facts still to check |
+| T4 | Decide the identifier systems, their owner and the cross-domain rule | Now | S | None | Q2, Q4 | Ready: Q2 (YJB to publish registers) and Q4 (SUI as NHS number) answered |
+| T5 | Key identifiers by system in `IdentifierArray` | Now | M | T4 | Q2, Q4 | Ready once T4 is done |
+| T6 | Keep identifiers, especially NHS numbers, out of URLs | Now | M | T5 | None | Open |
+| T7 | Fix the `UPRN` and `USRN` types | Now | S | T3 | None | Done: `api-patch-010-uprn-usrn-strings.patch`, applied on 24 December 2026 |
+| T8 | Pin the standard's version in the spec | Now | S | T3 | Q1 | Ready: Q1 answered (0.3 at `8719d35`) |
+| T9 | Publish the sex, gender and ethnicity code lists, and the v12 mapping | Now | M | T2, T3 | Q5 | Waiting for YJB (T2) |
+| T10 | Write export rules for a conformant `Person` | Before in force | M | T1, T3, T4, T5, T8, T9 | Q3, Q6 | On hold: no `Person` exports for now (Q3) |
+| T11 | Add a person resource for use inside youth justice | Before in force | M | T5 | None | Open |
+| T12 | Send feedback to the standard's maintainers | Before in force | S | T3 | Q9 | Drafted: `person-standard-feedback-for-mais-2026-12-24.md` |
+| T13 | Names: several preferred names, `use` and aliases | Before in force | S | None | None | Open |
+| T14 | Addresses: several, with use, period and "no fixed abode" | Before in force | M | T7 | None | Open |
+| T15 | Hold people as structured values, not strings | Before in force | M | None | None | Open |
+| T16 | Add a person-level update with history | Before in force | L | T5, T11, T13, T14 | Q8 | Dropped: the latest completed Stage wins (Q8) |
+| T17 | Add an optional `Deceased` | Later | S | T10 | Q3 | On hold (Q3) |
+| T18 | Map connected people when drafting `Stage.data` | Later | M | T15 | Q7 | Approach confirmed: inside Stage data (Q7) |
+| T19 | Decide on a JSON-LD export form | Later | M | T10, T11 | Q3 | On hold (Q3) |
 
 ### Tasks to do now
 
@@ -318,15 +332,15 @@ Tasks are ordered by priority, then by dependency, so that every task comes afte
 
 | Q | Question, in short | Needed before | Status |
 | --- | --- | --- | --- |
-| Q1 | Which version of person.json the model followed | T8 | Open |
-| Q2 | Who owns the youth justice identifier-system URIs | T4, T5 | Open. ⚠️ Inferred: whether MAIS has a register is probably moot for youth justice identifiers (F1) |
-| Q3 | Whether the platform supplies `Person` records, consumes them, or neither | T10, T17, T19 | Partly informed: Owen thinks YJP would be a MAIS custodian in its own right [duplicates draft "What it means for youth justice"] |
-| Q4 | Whether the SUI is the NHS number system | T4, T5 | Partly answered: MAIS used the NHS number as the SUI [User 2026-12-23] |
-| Q5 | Who at YJB can confirm the v12 `Sex` codes | T2, T9 | Open |
-| Q6 | How MAIS implementers used `matchedPersonRef` | T10 | Open, but matters less now that T10 leaves links out |
-| Q7 | Whether connected people stay inside Stage data | T18 | Open |
-| Q8 | Whether a person-level update is back on the table | T16 | Open |
-| Q9 | Whether to send feedback through Owen's MAIS contacts | T12 | Open |
+| Q1 | Which version of person.json the model followed | T8 | Answered: pin to 0.3 at `8719d35` [User 2026-12-24] |
+| Q2 | Who owns the youth justice identifier-system URIs | T4, T5 | Answered: we'll make sure YJB publishes the registers; now api-scope Q28 [User 2026-12-24] |
+| Q3 | Whether the platform supplies `Person` records, consumes them, or neither | T10, T17, T19 | Answered: neither, for now [User 2026-12-24] |
+| Q4 | Whether the SUI is the NHS number system | T4, T5 | Answered: treat the SUI as the NHS number now, as MAIS did, and record it in the risk log [User 2026-12-24] |
+| Q5 | Who at YJB can confirm the v12 `Sex` codes | T2, T9 | Not known yet; now api-scope Q29 [User 2026-12-24] |
+| Q6 | How MAIS implementers used `matchedPersonRef` | T10 | Closed as not applicable for now [User 2026-12-24] |
+| Q7 | Whether connected people stay inside Stage data | T18 | Answered: inside Stage data [User 2026-12-24] |
+| Q8 | Whether a person-level update is back on the table | T16 | Answered: no; the latest completed Stage wins [User 2026-12-24] |
+| Q9 | Whether to send feedback through Owen's MAIS contacts | T12 | Answered: assume the date-accuracy encoding aligns; send the other gaps as a report through Owen's MAIS contacts [User 2026-12-24] |
 
 ### Coverage of gaps in the standard
 
@@ -365,7 +379,7 @@ Every gap goes into the feedback in T12, and T3 checks all of them against the s
 
 ### Needs manual validation
 
-- ⚠️ **UNVERIFIED:** every fact about the standard that the tasks rely on, including its cardinalities and G1–G27 — *Basis:* the report took them from a reader agent's summary, not from the standard — *To verify:* the standard's repository at `8719d35` (T3).
+- ~~⚠️ **UNVERIFIED:** every fact about the standard that the tasks rely on, including its cardinalities and G1–G27.~~ **Verified on 24 December 2026** against the standard's files at `8719d35`, read in full, with the one correction to G18 given in "Update of 24 December 2026".
 - ⚠️ **UNVERIFIED:** the standard hasn't changed since commit `8719d35` (13 May 2026) — *Basis:* no network access to check — *To verify:* the repository's history (T3).
 - ⚠️ **UNVERIFIED:** MAIS still expects only the SUI to cross domains, and still uses the NHS number as the SUI — *Basis:* Owen's knowledge of MAIS, which is out of date from 1 January 2026 [duplicates draft "Owen's lessons from MAIS"] — *To verify:* DfE.
 - ⚠️ **UNVERIFIED:** an NHS number sent as `sui` in the `findChildren` querystring would be logged — *Basis:* URLs usually appear in access logs, and the spec treats querystring personal data as a risk [swagger.yaml `findChildren`] — *To verify:* the platform's logging design.
@@ -378,5 +392,6 @@ Every gap goes into the feedback in T12, and T3 checks all of them against the s
 - **proposed-transfer-api.yaml:** `claude-exploration/proposed-transfer-api.yaml`, cited by path or component name, because its operations have no `operationId`s.
 - **Duplicates draft:** `claude-exploration/duplicate-records-mitigation-draft-2026-12-22.md`, cited by section name, cause (S1–S11) or gap number. Its "Owen's lessons from MAIS" section records the constraints from 23 December 2026, and gap 22 records the open question about YJP's legal basis.
 - **Children Act 2004, section 11:** `claude-exploration/children-act-2004-section-11-2026-12-23.md`, cited by line.
+- **User 2026-12-24:** Owen's answers to Q1–Q9 on 24 December 2026, recorded in the report's "Questions for Owen".
 - **User 2026-12-23:** Owen's statements of 23 December 2026, as given in the brief for this task: MAIS expected domain identifiers not to be shared beyond their own domain, with only the SUI (the NHS number) crossing domains; a child reaching youth justice very probably has an NHS number, but not certainly; and YJP's own legal basis for NHS numbers is open for YJB and MoJ.
 - **Commands:** `grep`, `sed -n`, `git diff --stat` and `git log`, and one evidence-collector run that indexed the files. Every location cited here was re-read. No network access was used.

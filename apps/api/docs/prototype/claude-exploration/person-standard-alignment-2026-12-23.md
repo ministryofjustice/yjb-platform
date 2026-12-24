@@ -255,6 +255,7 @@ These are fine to keep. They're listed so that an export knows what it leaves be
 - **Options** (all equally RESTful):
   - **O1 (Recommended):** make both a string of digits with a pattern, because they're identifiers, not quantities. Report G9 to the standard's maintainers.
   - **O2:** `type: integer`, `format: int64`. Also correct, but it treats an identifier as a quantity.
+- **Update, 24 December 2026:** option O1 is `api-patch-010-uprn-usrn-strings.patch`, which Owen applied on 24 December 2026 [User 2026-12-24]. Ordnance Survey gives the UPRN as an integer of size 12 [OS AddressBase, Address] and the USRN as an integer of size 8 [OS AddressBase Premium, Street (Type 11 Record)]. A UPRN may have leading zeros but a USRN never does, and padded and unpadded UPRNs are the same, which follows from the OS Places API's integer `uprn` parameter [User 2026-12-24; OS Places API, UPRN]. Sources and URLs are in `knowledge-vault/domain/uprn-and-usrn.md`.
 
 ### M13. Date of birth: the same idea, with opposite requiredness
 
@@ -364,22 +365,22 @@ G1–G20 are the summary's section 8, items 1–20, with the same numbers. G21�
 - ⚠️ **UNVERIFIED:** whether v12 `Sex` records stated gender or phenotypic sex — *Basis:* the element is named `Sex` but typed `GenderTypeCode`, next to separate gender questions [AssessmentTransfer L2249–2259] — *To verify:* YJB, or AssetPlus guidance for practitioners.
 - ⚠️ **UNVERIFIED:** the numbers 1–19 in `EthnicCode` follow the ONS 2021 order, and `-8` means "Does not apply" — *Basis:* the spec links the ONS classification but gives no labels; the meaning of `-8` is from memory — *To verify:* the ONS page linked from `EthnicCode`.
 - ⚠️ **UNVERIFIED:** OpenAPI tools ignore `format: float16` — *Basis:* OpenAPI 3.0 lists only `float` and `double` for numbers, from memory — *To verify:* the OpenAPI 3.0.4 specification, and the generators and validators the team uses.
-- ⚠️ **UNVERIFIED:** UPRNs can have up to 12 digits — *Basis:* the summary's G9, and general knowledge of Ordnance Survey's UPRN — *To verify:* Ordnance Survey's UPRN documentation.
+- ~~⚠️ **UNVERIFIED:** UPRNs can have up to 12 digits.~~ **Verified on 24 December 2026:** Ordnance Survey's AddressBase technical specification gives the UPRN as an integer of size 12 (see M12).
 - ⚠️ **UNVERIFIED:** the 3-letter day-month-year accuracy encoding matches FHIR UK Core's date accuracy extension — *Basis:* the spec says it "aligns with" that extension, but the link wasn't checked — *To verify:* the FHIR UK Core extension definition.
 - ⚠️ **UNVERIFIED:** which version of person.json the `swagger.yaml` person model followed — *Basis:* the model mixes elements in a way that matches neither version (M17), and it arrived in one squashed commit, `36ab9e7` — *To verify:* Owen, or the history of PR #101.
 - ⚠️ **UNVERIFIED:** every fact about the standard — *Basis:* taken from a reader agent's summary, not from the standard itself — *To verify:* the standard's repository at `8719d35`.
 
 ## Questions for Owen
 
-- **Q1:** which version of person.json was the `swagger.yaml` person model written against, and should we pin it to version 0.3 at `8719d35` (M17)?
-- **Q2:** who should own Youth Justice identifier-system URIs: YJB, the MoJ or the standard's maintainers? Does MAIS or the standard's working group already have a register (M1)?
-- **Q3:** is the platform expected to supply `Person` records to Single View systems, to consume them, or neither? The answer decides how much M2, M9 and M10 matter.
-- **Q4:** should the SUI be modelled as the NHS number system, or as its own system until the arrangements under the Children's Wellbeing and Schools Act 2026 settle what it is (M1)?
-- **Q5:** who at YJB can confirm what v12 `Sex` codes 0 and 9 mean, and whether `Sex` is stated gender or phenotypic sex (M3)?
-- **Q6:** from MAIS, how did Single View implementers use `matchedPersonRef` (confirmed matches only, or candidates too), and how did they refer to a `ConnectedPerson` with no identifier (M11, G12, G24)?
-- **Q7:** should connected people stay inside Stage data (option E1), or become person-level data with their own URIs (M10)?
-- **Q8:** is a person-level update route, struck out in `todo.md`, back on the table now that current details and history matter (M4)?
-- **Q9:** should we send the standard's maintainers our date-accuracy encoding and the gaps found here, through your MAIS contacts (R11)?
+- **Q1:** which version of person.json was the `swagger.yaml` person model written against, and should we pin it to version 0.3 at `8719d35` (M17)? **Answered:** pin it to version 0.3 at `8719d35` (M17 option O1) [User 2026-12-24].
+- **Q2:** who should own Youth Justice identifier-system URIs: YJB, the MoJ or the standard's maintainers? Does MAIS or the standard's working group already have a register (M1)? **Answered:** we'll make sure YJB publishes the registers; it's now a request to YJB [User 2026-12-24; api-scope-and-options.md Q28].
+- **Q3:** is the platform expected to supply `Person` records to Single View systems, to consume them, or neither? The answer decides how much M2, M9 and M10 matter. **Answered:** neither, for now [User 2026-12-24], so M2, M9 and M10 matter less until that changes.
+- **Q4:** should the SUI be modelled as the NHS number system, or as its own system until the arrangements under the Children's Wellbeing and Schools Act 2026 settle what it is (M1)? **Answered:** treat the SUI as the NHS number now, as MAIS did, and record that in the project risk log [User 2026-12-24].
+- **Q5:** who at YJB can confirm what v12 `Sex` codes 0 and 9 mean, and whether `Sex` is stated gender or phenotypic sex (M3)? **Answered:** not known yet; it's now a question for YJB [User 2026-12-24; api-scope-and-options.md Q29].
+- **Q6:** from MAIS, how did Single View implementers use `matchedPersonRef` (confirmed matches only, or candidates too), and how did they refer to a `ConnectedPerson` with no identifier (M11, G12, G24)? **Closed as not applicable for now** [User 2026-12-24]. No YJB source uses `ConnectedPerson` or `matchedPersonRef`, or anything like them, outside Stage data: the v12 parent and carer groups and AP03's "Other persons involved in the stage" are Stage content [AssessmentTransfer L298, L1074–1135; AP03 shared strings], and `swagger.yaml` ignores `RelatedPerson` and `matchedPersonRef` [swagger.yaml `CompleteChild` description]. With Q3 and Q7 answered, there's nothing to act on.
+- **Q7:** should connected people stay inside Stage data (option E1), or become person-level data with their own URIs (M10)? **Answered:** keep them inside Stage data (M10 option O1) [User 2026-12-24].
+- **Q8:** is a person-level update route, struck out in `todo.md`, back on the table now that current details and history matter (M4)? **Answered:** no; the latest completed Stage wins (M4 option O2), and the route stays struck out [User 2026-12-24]. ⚠️ This leaves open duplicates draft gap 4 (no way to correct a child's details) and what "latest" means with partial Stages and caretaking reviews.
+- **Q9:** should we send the standard's maintainers our date-accuracy encoding and the gaps found here, through your MAIS contacts (R11)? **Answered:** assume that our date-accuracy encoding will align, because it's based on the source that Owen believes MAIS will also use. For the other gaps, write a report for Owen to share with his MAIS contacts [User 2026-12-24]: `person-standard-feedback-for-mais-2026-12-24.md`.
 
 ## Sources
 
