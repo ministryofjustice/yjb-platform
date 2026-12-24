@@ -1,6 +1,6 @@
 # Reducing the risk of duplicate child records: draft summary
 
-Draft for Owen Blacker to review before sharing with the team. Written unattended on 22 December 2026 and not yet reviewed by a person. MAIS is Owen's previous project, from when he was working at the English Department for Education, and the SUI Matcher was its matching work [User 2026-12-23]. The section "Lessons from MAIS" now includes an analysis of the SUI Matcher's documentation, merged in on 23 December 2026. Owen's own lessons are still to be added.
+Draft for Owen Blacker to review before sharing with the team. Written unattended on 22 December 2026 and not yet reviewed by a person. MAIS is Owen's previous project, from when he was working at the English Department for Education, and the SUI Matcher was its matching work [User 2026-12-23]. The section "Lessons from MAIS" now includes an analysis of the SUI Matcher's documentation, merged in on 23 December 2026. Owen's own lessons, from a grill-me session on 23 December 2026, are in "Owen's lessons from MAIS"; that session covered the breadth of topics and can go deeper.
 
 ## Summary
 
