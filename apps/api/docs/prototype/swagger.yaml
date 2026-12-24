@@ -460,7 +460,7 @@ paths:
 
         As might be expected, this will replace the existing Stage with the new data, and any properties not included in the request body will be removed from the Stage, irrespective of whether or not they were sent in a previous PATCH request.
 
-        **The platform's acceptance is what completes the Stage.** The `200` response gives the Stage's new status: `completed`, or `completed_shared` if a caretaking arrangement is in place and the Stage must be reviewed by another organisation. The CMS must not mark its own copy of the Stage as complete until it receives that `200`. Any other response, or no response, means the Stage is still partial.
+        **The platform's acceptance is what completes the Stage.** The `200` response gives the Stage's new status: `completed`, or `completed_shared` if a caretaking arrangement is in place and the Stage must be reviewed by another organisation. The CMS must not mark its own copy of the Stage as complete until it receives that `200`. Any other response, or no response, means the Stage is still partial. That includes a `422` for other organisations' completed Stages, even though the platform saves the body as a draft (see below).
 
         The Stage must include:
 
@@ -478,6 +478,12 @@ paths:
         2. rebase this Stage onto each of them, rejected ones included, and set `based_on` to the `stageid` of the latest. Where this organisation rejected a Stage, its own Stage can record where it disagrees.
 
         The platform refuses the `PUT` if another organisation has completed a Stage for this child after the one named in `based_on`, or if a review by this organisation is still pending. A Stage that supersedes a rejected one counts as a new Stage, so it must be reviewed and taken in too.
+
+        When it refuses the `PUT` for this reason, the platform doesn't throw the change away. It treats the `PUT` as it would an equivalent `PATCH` (`updateStage`): it saves the body as a partial update to the draft Stage, without trying to complete it, and returns the `422` with the Stage's new `ETag`. As with `PATCH`, properties that aren't in the body are kept, not removed. The CMS can then take in the other organisations' Stages, and send the `PUT` again with the new `ETag`.
+
+        ⚠️ Inferred, not confirmed: countersignatures sent in the refused `PUT` are saved with the draft, but the Stage still needs a new sign-off once it has been rebased, because the countersignatories haven't seen the merged content. This is the same as for a `412` with `outcome: rebased`.
+
+        Only this `422` saves the body as a draft. It doesn't change what happens with any other response: for example, a `412` with `outcome: conflict` still applies nothing.
 
         Once a CMS has sent a `PUT`, it should lock the Stage against further edits until it has a response.
 
@@ -517,6 +523,13 @@ paths:
             Unprocessable Content
 
             The Stage can't be completed yet, because another organisation has completed a Stage for this child that this Stage hasn't taken in: either a review by this organisation is still pending, or a Stage was completed after the one named in `based_on`. `rule` identifies the rule. ⚠️ The rule's ID isn't defined yet, because no existing requirement covers it.
+
+            The platform has saved the body as a partial update to the draft Stage, as `PATCH` would, but hasn't completed it. The Stage is still partial. Use the new `ETag` in the next `PATCH` or `PUT`.
+
+            ⚠️ Inferred, not confirmed: any countersignatures in the body are saved with the draft, but the Stage needs a new sign-off once it has been rebased.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -771,15 +784,23 @@ components:
           type: string
           description: The postal code of the address.
         UPRN:
-          type: number
-          format: float16
+          type: string
+          pattern: "^[0-9]{1,12}$"
+          maxLength: 12
           nullable: true
-          description: The Unique Property Reference Number (UPRN) of the address, if known.
+          description: |
+            The Unique Property Reference Number (UPRN) of the address, if known: a numeric string of 1 to 12 digits. A UPRN may be written with leading zeros, but they don't change it: a zero-padded UPRN and the same digits without the padding are the same UPRN, so compare UPRNs by numeric value, not as text. Ordnance Survey defines the UPRN as an integer of up to 12 digits. It's a string here because it's an identifier, not a quantity, and so that no client stores it in a number type that can't hold 12 digits exactly.
+
+            Optional and nullable: leave it out, or send `null`, if the UPRN isn't known.
         USRN:
-          type: number
-          format: float16
+          type: string
+          pattern: "^[1-9][0-9]{0,7}$"
+          maxLength: 8
           nullable: true
-          description: The Unique Street Reference Number (USRN) of the address, if known.
+          description: |
+            The Unique Street Reference Number (USRN) of the street the address is on, if known: a numeric string of 1 to 8 digits. A USRN never has leading zeros. Ordnance Survey defines the USRN as an integer of up to 8 digits. It's a string here because it's an identifier, not a quantity.
+
+            Optional and nullable: leave it out, or send `null`, if the USRN isn't known.
       required:
         - line1
         - city

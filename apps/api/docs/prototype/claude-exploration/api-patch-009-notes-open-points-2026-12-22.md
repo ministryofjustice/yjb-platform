@@ -1,4 +1,4 @@
-# api-patch-009: options for the open points
+# api-patch-009: notes on the open points
 
 Options for 6 open points in `api-patch-009-refused-put-saves-draft.patch`, written unattended on 22 December 2026 for Owen Blacker to decide. Nothing here changes the patch or `swagger.yaml`. Where spec wording is proposed, it is shown inline.
 

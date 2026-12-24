@@ -14,7 +14,7 @@ All 3 files are in `claude-exploration/` and are untracked.
 | --- | --- | --- | --- |
 | `duplicate-records-mitigation-draft-2026-12-22.md` | Task 2: how to reduce the risk of duplicate child records. It has 10 causes (S1–S10), the controls already in the design, options A–D, a placeholder for MAIS's thoughts with 9 questions, and 21 gaps | Approve with required edits | 9 required, 11 suggestions |
 | `ui-summaries-r6-r12-proposals-2026-12-22.md` | Proposed wording for review items R6–R12 on `data-sync-ui-summaries.md`, as rendered change blocks, with options and 7 questions for you. New gaps are numbered 8–12 | Approve with required edits | 9 required, 15 suggestions |
-| `api-patch-009-open-points-options-2026-12-22.md` | Options for the patch's 6 open points, each marked (Recommended) and (Closest to REST), with knock-on effects and 9 questions for you | Approve with required edits | 9 required, 7 suggestions |
+| `api-patch-009-notes-open-points-2026-12-22.md` | Options for the patch's 6 open points, each marked (Recommended) and (Closest to REST), with knock-on effects and 9 questions for you | Approve with required edits | 9 required, 7 suggestions |
 
 ## Validation and corrections
 

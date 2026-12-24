@@ -1,0 +1,83 @@
+Change `UPRN` and `USRN` in the `Address` schema from 16-bit floats to
+numeric strings with patterns, in apps/api/docs/prototype/swagger.yaml
+
+Generated on 2026-12-24, against the swagger.yaml committed in 58e061a.
+Apply from the repository root:
+
+  git apply apps/api/docs/prototype/claude-exploration/api-patch-010-uprn-usrn-strings.patch
+
+Found while comparing the API with the Person Data Standard
+(`person-standard-alignment-2026-12-23.md` M12; task list T7). Both
+properties were `type: number`, `format: float16`, copied from the
+standard (person.json L155–166 at `8719d35`). A 16-bit float holds
+numbers only up to 65,504, and whole numbers exactly only up to 2,048,
+so it can't hold a UPRN. A 32-bit float would round a 12-digit UPRN to
+a different number. The user asked [User 2026-12-24] for numeric
+strings with patterns, with descriptions that give the length and say
+whether each is nullable. So:
+
+1. `UPRN` becomes `type: string`, `pattern: "^[0-9]{1,12}$"`,
+   `maxLength: 12`. A UPRN may have leading zeros [User 2026-12-24], so
+   the pattern allows a leading `0`. Ordnance Survey's OS Places API
+   takes `uprn` as `type: integer`, and returns `UPRN` as
+   `type: string`
+   (https://docs.os.uk/os-apis/accessing-os-apis/os-places-api/technical-specification/uprn,
+   read 2026-12-24). An integer has no leading zeros, so a zero-padded
+   UPRN and the same digits unpadded are the same UPRN [User
+   2026-12-24]; the description says to compare UPRNs by numeric value. Ordnance Survey's AddressBase technical
+   specification gives the UPRN as an integer of size 12
+   (https://docs.os.uk/os-downloads/addressing-and-location/addressbase/addressbase-technical-specification/feature-types/address,
+   read 2026-12-24).
+2. `USRN` becomes `type: string`, `pattern: "^[1-9][0-9]{0,7}$"`,
+   `maxLength: 8`. A USRN never has leading zeros [User 2026-12-24], so
+   the first digit must be 1–9. The AddressBase Premium technical specification
+   gives the USRN as an integer of size 8
+   (https://docs.os.uk/os-downloads/products/addresses-and-names-portfolio/addressbase-premium/addressbase-premium-technical-specification/feature-types/street-type-11-record,
+   read 2026-12-24).
+3. Both stay optional (not in `required`) and `nullable: true`, as
+   before, and their descriptions now say so: leave the property out,
+   or send `null`, if it isn't known.
+4. None of the 3 Ordnance Survey pages mentions leading zeros, padding
+   or a minimum value in words. The leading-zero rules in 1 and 2 are
+   from the user, and the equivalence of padded and unpadded UPRNs
+   follows from the OS Places API's integer type. Neither pattern rules
+   out a 1-digit value.
+5. `maxLength` repeats what the pattern already enforces, for tools
+   that show lengths but don't read patterns.
+
+Not changed: `swagger-doc.html`, which embeds a copy of the spec and
+still shows `float16` until it's regenerated from `swagger.yaml`.
+
+--- a/apps/api/docs/prototype/swagger.yaml
++++ b/apps/api/docs/prototype/swagger.yaml
+@@ -771,15 +771,23 @@
+           type: string
+           description: The postal code of the address.
+         UPRN:
+-          type: number
+-          format: float16
++          type: string
++          pattern: "^[0-9]{1,12}$"
++          maxLength: 12
+           nullable: true
+-          description: The Unique Property Reference Number (UPRN) of the address, if known.
+-        USRN:
+-          type: number
+-          format: float16
++          description: |
++            The Unique Property Reference Number (UPRN) of the address, if known: a numeric string of 1 to 12 digits. A UPRN may be written with leading zeros, but they don't change it: a zero-padded UPRN and the same digits without the padding are the same UPRN, so compare UPRNs by numeric value, not as text. Ordnance Survey defines the UPRN as an integer of up to 12 digits. It's a string here because it's an identifier, not a quantity, and so that no client stores it in a number type that can't hold 12 digits exactly.
++
++            Optional and nullable: leave it out, or send `null`, if the UPRN isn't known.
++        USRN:
++          type: string
++          pattern: "^[1-9][0-9]{0,7}$"
++          maxLength: 8
+           nullable: true
+-          description: The Unique Street Reference Number (USRN) of the address, if known.
++          description: |
++            The Unique Street Reference Number (USRN) of the street the address is on, if known: a numeric string of 1 to 8 digits. A USRN never has leading zeros. Ordnance Survey defines the USRN as an integer of up to 8 digits. It's a string here because it's an identifier, not a quantity.
++
++            Optional and nullable: leave it out, or send `null`, if the USRN isn't known.
+       required:
+         - line1
+         - city

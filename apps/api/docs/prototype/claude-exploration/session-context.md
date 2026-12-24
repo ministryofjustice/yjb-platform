@@ -153,7 +153,7 @@ Earlier, on 2026-11-27, the patches were renamed `api-patch-NNN-descriptive-name
   - AssetPlus Prototype workbook (v8.4.1 DRAFT)
   - the 11 AssetPlus XSD files (v12.0.0)
 - The user has said that Claude may read the restricted originals directly when it needs them.
-- `../swagger.yaml` (v0.0.3, changed in `6feec52`, `cb7e26e`, and through patches 004–008 between 2026-11-26 and 2026-11-30) is the draft of the intended API. Its routes are:
+- `../swagger.yaml` (v0.0.3, changed in `6feec52`, `cb7e26e`, and through patches 004–010 between 2026-11-26 and 2026-12-24) is the draft of the intended API. Its routes are:
   - `/children` (GET, POST)
   - `/children/search`
   - `/children/{ypid}/assetplus` (GET)
@@ -175,6 +175,9 @@ Earlier, on 2026-11-27, the patches were renamed `api-patch-NNN-descriptive-name
 | `api-patch-006-notifications-review-stage.patch` | The sixth patch, applied on 2026-11-26: when `PATCH` notifications are sent, and the Review-stage exception on `POST …/stages` | No |
 | `api-patch-007-create-stage-etag.patch` | The seventh patch, applied on 2026-11-27: `201 Created` with `ETag` and `Location` from `POST …/stages` | No |
 | `api-patch-008-assetplus-path.patch` | The eighth patch, applied on 2026-11-30: `/assetplus` after `/children/{ypid}` in the child and Stage routes | No |
+| `api-patch-009-refused-put-saves-draft.patch` | The ninth patch, applied on 2026-12-24 [User 2026-12-24]: a refused `PUT` to `completeStage` is saved as a partial update, and the `422` returns the new `ETag` | No |
+| `api-patch-009-notes-open-points-2026-12-22.md` | Not a patch: options for patch 009's 6 open points, for the user to decide. Renamed from `api-patch-009-open-points-options-2026-12-22.md` on 2026-12-24 | No |
+| `api-patch-010-uprn-usrn-strings.patch` | The tenth patch, applied on 2026-12-24 [User 2026-12-24]: `UPRN` and `USRN` as optional, nullable numeric strings of up to 12 and 8 digits, not `float16` | No |
 | `../data-sync-sequence.md`, `.png`, `.svg` | The data-sync flow as a Mermaid sequence diagram, with every API call, and its PNG and SVG exports. Moved out of this folder on 2026-11-27 | Citations only |
 | `data-sync-api-path.pdf` | The data-sync slide (DSYNC), added by the user on 2026-11-26 | No: marked "OFFICIAL - FOR PUBLIC RELEASE" |
 | `.grill-me/` (git-ignored) | The 2026-11-23 and 2026-11-24 design sessions: summaries and JSON design trees | **Yes**: citations |
