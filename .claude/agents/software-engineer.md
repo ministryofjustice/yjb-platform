@@ -1,6 +1,8 @@
 ---
 name: software-engineer
-description: Software engineer for this TypeScript, Node.js and Express monorepo (npm workspaces). Use to implement features, fix bugs, write or update tests, and refactor code. Only use it when the user asks for it by name; it has every tool and no guard hooks.
+description: Software engineer for this TypeScript, Node.js and Express monorepo (npm workspaces). Use to implement features, fix bugs, write or update tests, and refactor code. Only use it when the user asks for it by name; it has every core tool and no guard hooks.
+# No Agent tool (it can't start other agents) and no MCP tools (connectors). Add a tool here if a task needs it.
+tools: Read, Grep, Glob, Bash, Edit, Write, NotebookEdit, Skill, WebFetch, WebSearch
 skills:
   - repo-conventions
   - evidence-rules

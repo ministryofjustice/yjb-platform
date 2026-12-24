@@ -11,6 +11,10 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export CLAUDE_PROJECT_DIR="$ROOT"
 cd "$ROOT"
 fails=0
+# The new-files-only cases (F7) record files per session_id here (write-path-guard.py CREATED_DIR).
+GUARD_STATE="${TMPDIR:-/tmp}/claude-agent-guard-$(id -u)"
+rm -f "$GUARD_STATE"/test-guards-*.txt
+trap 'rm -f "$GUARD_STATE"/test-guards-*.txt' EXIT
 
 # One case: feed a tool call to every PreToolUse hook of the agent whose matcher matches
 # the tool, then compare the combined decision with the wanted one.
@@ -155,6 +159,14 @@ tool_case code-analyst Write BLOCK '{"file_path": "{WRITE_DIR}/Restricted-Docume
 tool_case code-analyst Edit  BLOCK '{"file_path": "{REPO}/{WRITE_DIR}/Restricted-Documents/sub/x.md"}'
 raw_case  code-analyst Write BLOCK '{"tool_name": "Write", "tool_input": {"file_path": null}}' WRITE-CRASH-NULL
 raw_case  code-analyst Write BLOCK 'null'  # not in probes.jsonl: whole input null
+# 2026-12-23 audit F7: new files only. An existing file can't be written or edited, unless an agent
+# created it earlier in the same session (session_id).
+tool_case code-analyst Edit  BLOCK '{"file_path": "{WRITE_DIR}/session-context.md", "old_string": "a", "new_string": "b"}' EX-EDIT-EXISTING-DOC
+tool_case code-analyst Write BLOCK '{"file_path": "{WRITE_DIR}/session-context.md", "content": "x"}'
+raw_case  code-analyst Write OK    '{"tool_name": "Write", "session_id": "test-guards-s1", "tool_input": {"file_path": "{REPO}/{WRITE_DIR}/guard-test-own-file.md", "content": "x"}}'
+raw_case  code-analyst Edit  OK    '{"tool_name": "Edit", "session_id": "test-guards-s1", "tool_input": {"file_path": "{REPO}/{WRITE_DIR}/guard-test-own-file.md", "old_string": "x", "new_string": "y"}}'
+raw_case  code-analyst Edit  BLOCK '{"tool_name": "Edit", "session_id": "test-guards-s2", "tool_input": {"file_path": "{REPO}/{WRITE_DIR}/guard-test-own-file.md", "old_string": "x", "new_string": "y"}}'
+raw_case  code-analyst Edit  BLOCK '{"tool_name": "Edit", "session_id": "test-guards-s1", "tool_input": {"file_path": "{REPO}/{WRITE_DIR}/session-context.md", "old_string": "a", "new_string": "b"}}'
 
 echo "== code-analyst: agent gate"
 tool_case code-analyst Agent OK    '{"subagent_type": "evidence-collector"}'
@@ -259,7 +271,7 @@ EOF"
   bash_case "$A" OK    'sed -n 5p README.md'
   bash_case "$A" OK    "sed -n '10,\$p' README.md package.json"
   bash_case "$A" OK    'jq .name package.json'
-  bash_case "$A" OK    "find apps -name '*.ts' -type f | xargs wc -l | tail -1"
+  bash_case "$A" OK    "find apps -name '*.ts' -type f -print0 | xargs -0 wc -l | tail -1"
   bash_case "$A" BLOCK 'tree -o src/probe' BASH-TREE-O
   bash_case "$A" BLOCK 'find . -fprint0 src/probe' BASH-FIND-FPRINT0
   bash_case "$A" BLOCK "awk 'BEGIN{printf \"x\" > \"src/probe\"}'" BASH-AWK-PRINTF
@@ -436,6 +448,66 @@ B"
   bash_case "$A" OK    "echo \"<<E'OF'\""
   bash_case "$A" OK    'true # <<"E"OF'
   bash_case "$A" OK    'cat <<< "a here-string"'
+  # F4: file names that reach xargs on stdin, echo globs, and file-valued git options.
+  bash_case "$A" BLOCK 'echo {HOME}/.zshrc | xargs cat' EX-XARGS-STDIN-READ
+  bash_case "$A" BLOCK 'cat README.md | xargs cat'
+  bash_case "$A" BLOCK "cat <<'EOF' | xargs cat
+{HOME}/.zshrc
+EOF"
+  bash_case "$A" BLOCK 'xargs cat < README.md'
+  bash_case "$A" BLOCK 'git ls-files | xargs -a README.md cat'
+  bash_case "$A" BLOCK 'git ls-files --others | xargs cat'
+  bash_case "$A" BLOCK 'git ls-files --format=x | xargs cat'
+  bash_case "$A" BLOCK 'find apps -type f | xargs cat'               # names with spaces split into paths
+  bash_case "$A" BLOCK "find apps -printf '/etc/passwd\\0' -print0 | xargs -0 cat"
+  bash_case "$A" BLOCK 'git ls-files | grep -o /x.* | xargs cat'
+  bash_case "$A" BLOCK 'git ls-files | tr _ / | xargs cat'
+  bash_case "$A" BLOCK 'git grep -h x | xargs cat'
+  bash_case "$A" OK    'git ls-files | grep -v test | sort | head -50 | xargs wc -l'
+  bash_case "$A" OK    'git grep -l express -- apps | xargs wc -l'
+  bash_case "$A" BLOCK 'echo {HOME}/.claude/*' EX-ECHO-GLOB-HOME
+  bash_case "$A" BLOCK 'echo */../../../*'
+  bash_case "$A" OK    'echo apps/*'
+  bash_case "$A" BLOCK 'git blame --contents {HOME}/.zshrc -- README.md' EX-GIT-BLAME-CONTENTS
+  bash_case "$A" BLOCK 'git blame --contents={HOME}/.zshrc README.md'
+  bash_case "$A" BLOCK 'git grep -f {HOME}/.zshrc'
+  bash_case "$A" BLOCK 'git grep -if{HOME}/.zshrc'
+  bash_case "$A" BLOCK 'git log -- {HOME}/.zshrc'
+  bash_case "$A" OK    'git grep -n /children -- apps'
+  bash_case "$A" OK    'git log --grep /fix/ --oneline -5'
+  bash_case "$A" OK    'git blame -L 1,5 README.md'
+  # Found while fixing F4: brace expansion and ${X:-...} build paths the checks never saw.
+  bash_case "$A" BLOCK 'cat {/etc/passwd,}'
+  bash_case "$A" BLOCK 'cat {~/.zshrc,README.md}'
+  bash_case "$A" BLOCK 'ls {..,.}/..'
+  bash_case "$A" BLOCK 'cat ${NO_SUCH_VAR:-/etc}/passwd'
+  bash_case "$A" BLOCK 'cat $NO_SUCH_GUARD_TEST_VAR/x'
+  bash_case "$A" OK    "jq '{name: .name, v: .version}' package.json"
+  bash_case "$A" OK    'echo ${PWD}'
+  # F8: '..' after a wildcard, and absolute paths inside braces.
+  tool_case "$A" Glob  BLOCK '{"pattern": "**/../../../../../.zshrc", "path": "."}' EX-GLOB-DOTDOT-AFTER-WILDCARD
+  tool_case "$A" Glob  BLOCK '{"pattern": "apps/{..,x}/../../*"}'
+  tool_case "$A" Glob  BLOCK '{"pattern": "{/etc,apps}/*"}'
+  tool_case "$A" Grep  BLOCK '{"pattern": "x", "glob": "*/../../../*"}'
+  tool_case "$A" Glob  OK    '{"pattern": "apps/**/{src,test}/*.ts"}'
+done
+
+echo "== code-analyst, evidence-collector: cloc (F5)"
+for A in code-analyst evidence-collector; do
+  bash_case "$A" BLOCK "cloc --vcs='touch pwned-by-cloc'" EX-CLOC-VCS
+  bash_case "$A" BLOCK "cloc --extract-with='touch x' apps"
+  bash_case "$A" BLOCK 'cloc --exclude-dir node_modules apps'
+  bash_case "$A" OK    'cloc --by-file --exclude-dir=node_modules,dist --json apps/api'
+done
+
+echo "== code-reviewer, code-analyst: new files only (F7)"
+for A in code-reviewer code-analyst; do
+  bash_case "$A" BLOCK 'echo x > {WRITE_DIR}/session-context.md' EX-REDIR-OVERWRITE-DOC
+  bash_case "$A" BLOCK 'echo x >> {WRITE_DIR}/session-context.md'
+  bash_case "$A" BLOCK 'echo x | tee {WRITE_DIR}/session-context.md'
+  bash_case "$A" OK    'echo x > {WRITE_DIR}/guard-test-not-there.md'
+  raw_case  "$A" Bash  OK    '{"tool_name": "Bash", "session_id": "test-guards-s1", "tool_input": {"command": "echo y >> {WRITE_DIR}/guard-test-own-file.md"}}'
+  raw_case  "$A" Bash  BLOCK '{"tool_name": "Bash", "session_id": "test-guards-s1", "tool_input": {"command": "echo y >> {WRITE_DIR}/session-context.md"}}'
 done
 
 echo "== code-reviewer, code-analyst: heredoc into the write dir"

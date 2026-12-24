@@ -44,7 +44,7 @@ Use the agents in `.claude/agents/` (described in `.claude/README.md`) like this
 - **`evidence-collector`:** gathers facts and checks citations.
 - **`software-architect`:** reviews API designs and compares approaches.
 - **`code-analyst`:** only for real code audits and analysis reports.
-- **`software-engineer`:** only when the user asks for it by name. It has every tool and no guard hooks.
+- **`software-engineer`:** only when the user asks for it by name. It has every core tool (no Agent or MCP tools) and no guard hooks.
 - **`general-purpose`:** writes unattended drafts, for example overnight.
 - **`Plan`:** reads anything outside this repo, because the guarded agents can read only the repo, `~/.npm`, `~/.cache/puppeteer` and `/tmp`. Brief it to stay within the folder named and not to write anything.
 

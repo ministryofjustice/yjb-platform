@@ -45,12 +45,35 @@ OPT_RULES = {
     "uniq": ("cdui", "fs", 1),  # a 2nd file argument is uniq's output file
 }
 # Path-like arguments (/..., ~..., $..., or with a .. segment) must be readable per read-path-guard.py.
-# Commands whose arguments are never files to read are exempt.
-NO_PATH_CMDS = {"echo", "pwd", "date", "basename", "dirname", "which", "true", "tr", "git", "npm"}
+# Commands whose arguments are never files to read are exempt. echo is checked separately (globs list
+# folders), and git separately (its own pattern and option rules), so neither is here (F4).
+NO_PATH_CMDS = {"pwd", "date", "basename", "dirname", "which", "true", "tr", "npm"}
 # Option values that are not file names, so a '/' delimiter is not taken for a path.
 NON_PATH_VALUES = {"cut": {"-d"}, "column": {"-s"}, "sort": {"-t"}, "grep": {"-e", "--regexp"},
-                   "egrep": {"-e", "--regexp"}}
+                   "egrep": {"-e", "--regexp"},
+                   "git": {"-e", "--grep", "--format", "--pretty", "--author", "--committer", "-G"}}
+GLOB_CHARS = re.compile(r"[*?\[]")
+# cloc: allow-listed options only (F5). --vcs, --extract-with and --script-lang run commands;
+# --out, --report-file, --sql and --write-* write files. Values must be attached with '='.
+CLOC_FLAGS = {"--by-file", "--by-file-by-lang", "--quiet", "--json", "--yaml", "--csv", "--md",
+              "--hide-rate", "--no-autogen", "--skip-uniqueness", "--fullpath"}
+CLOC_VALUED = {"--exclude-dir", "--exclude-ext", "--exclude-lang", "--include-lang", "--include-ext",
+               "--match-f", "--not-match-f", "--match-d", "--not-match-d"}
+# xargs reads file names from stdin, which the guard can't see, so its input must come from a command
+# that only prints names of files in the repo (F4). Filters between it and xargs may only drop or
+# reorder lines, never make new text.
+XARGS_HINT = ("xargs may only read file names from git ls-files, git grep -l or find ... -print0 | xargs -0, "
+              "optionally through head, tail, sort, uniq or grep -v")
+GIT_LS_FILES_OPTS = {"-z", "-c", "--cached", "--full-name", "--"}
+GIT_GREP_NAME_OPTS = {"-l", "-L", "--name-only", "--files-with-matches", "--files-without-match"}
+GIT_GREP_OPTS = GIT_GREP_NAME_OPTS | {"-i", "--ignore-case", "-w", "--word-regexp", "-E", "-F", "-P", "-z",
+                                     "--null", "-I", "-v", "--invert-match", "--and", "--or", "--not",
+                                     "--all-match", "--"}
+FIND_OUTPUT_ACTIONS = {"-print", "-printf", "-fprint", "-fprint0", "-fprintf", "-ls", "-fls",
+                       "-exec", "-execdir", "-ok", "-okdir", "-delete"}
 READ_GUARD = None  # read-path-guard.py, loaded in main()
+WRITE_GUARD = None  # write-path-guard.py, loaded in main(): the new-files-only rule
+SESSION = ""  # the hook input's session_id
 # Commands may be given by path only if listed here; everything else must be a bare name.
 PATH_CMDS = set()
 # Tools that run project code or containers. Blocked with a hand-off message.
@@ -120,10 +143,50 @@ def path_args(cmd, args):
     return out
 
 
-def check_read(path, cwd):
-    if path.startswith(("/", "~", "$")) or re.search(r"(^|/)\.\.(/|$)", path):
-        if not READ_GUARD.is_allowed(os.path.expandvars(path), cwd):
+def check_read(path, cwd, always=False):
+    if always or path.startswith(("/", "~", "$")) or re.search(r"(^|/)\.\.(/|$)", path):
+        expanded = os.path.expandvars(path)
+        if "$" in expanded:  # ${X:-/etc}, ${X:+/}, an unset variable: the shell's value is unknown
+            block(f"'{path}': only plain $NAME or ${{NAME}} variables that are set may appear in paths")
+        if not READ_GUARD.is_allowed(expanded, cwd):
             block(f"reading '{path}' (allowed: {read_roots()})")
+
+
+def check_write(path, cwd):
+    """A redirect or tee target: inside an allowed write dir, and a new file (F7)."""
+    if not in_allowed(path, cwd):
+        block(f"writing to '{path}'")
+    target = os.path.realpath(os.path.join(cwd, os.path.expandvars(path)))
+    reason = WRITE_GUARD.may_change(target, SESSION)
+    if reason:
+        block(f"writing to '{path}': {reason}")
+
+
+def check_braces(seg):
+    """Block unquoted brace expansion ({a,b} or {a..b}): it builds words, such as {~/.zshrc,x} or
+    {/etc/passwd,}, that the path checks never see. ${NAME} is a variable, not brace expansion."""
+    quote, depth, i = None, 0, 0
+    while i < len(seg):
+        ch = seg[i]
+        if quote:
+            if ch == quote:
+                quote = None
+            elif ch == "\\" and quote == '"':
+                i += 1
+        elif ch == "\\":
+            i += 1
+        elif ch in "'\"":
+            quote = ch
+        elif seg.startswith("${", i):
+            end = seg.find("}", i)
+            i = end if end > 0 else len(seg)
+        elif ch == "{":
+            depth += 1
+        elif ch == "}" and depth:
+            depth -= 1
+        elif depth and (ch == "," or seg.startswith("..", i)):
+            block("brace expansion ({a,b} or {a..b}) is not allowed; quote the braces or list the words")
+        i += 1
 
 
 def network(words):
@@ -259,6 +322,7 @@ def check_segment(seg, cwd):
         block("command substitution is not allowed")
     if SECRET_VAR.search(seg):
         block("expanding secret-looking variables (TOKEN, SECRET, KEY, PASSWORD, ...) or ${!indirect} is not allowed")
+    check_braces(seg)
 
     # Output redirections: only /dev/null, fd merges (2>&1), or files under an allowed write dir.
     for m in re.finditer(r"(\d?)(>>?)(&?)\s*([^\s;&|]+)", seg):
@@ -269,8 +333,7 @@ def check_segment(seg, cwd):
             continue
         if target == "/dev/null" or re.fullmatch(r"&?\d", target):
             continue
-        if not in_allowed(target, cwd):
-            block(f"writing to '{target}'")
+        check_write(target, cwd)
     # Input redirections (< file) read like any file argument. Not << or <<<, not <& or <(.
     for m in re.finditer(r"(?<!<)<(?![<>&(])\s*([^\s;&|<>]+)", seg):
         check_read(m.group(1), cwd)
@@ -295,7 +358,11 @@ def check_segment(seg, cwd):
         if target == "-" or not READ_GUARD.is_allowed(os.path.expandvars(target), cwd):
             block(f"cd to '{target}' (allowed: {read_roots()})")
         return
-    if cmd not in NO_PATH_CMDS:
+    if cmd == "echo":
+        for a in args:  # a glob lists a folder, so it is a read (F4)
+            if GLOB_CHARS.search(a):
+                check_read(a, cwd)
+    elif cmd not in NO_PATH_CMDS and cmd != "git":
         for p in path_args(cmd, args):
             check_read(p, cwd)
     if cmd == "git":
@@ -314,6 +381,15 @@ def check_segment(seg, cwd):
             block("'git remote' may only list: git remote [-v] or git remote get-url <name>")
         if any(a.startswith("--output") for a in rest):
             block("git --output writes a file")
+        # Paths git reads (F4): pathspecs and file-valued options such as blame --contents and grep -f.
+        for p in path_args("grep" if sub == "grep" else "git", rest):
+            check_read(p, cwd)
+        if sub in ("grep", "blame"):  # -f<file> (grep) and -S<file> (blame) with the value attached
+            letter = "f" if sub == "grep" else "S"
+            for a in rest:
+                m = re.fullmatch(r"-[A-Za-z]*" + letter + r"(.+)", a)
+                if m:
+                    check_read(m.group(1), cwd, always=True)
         return
     if cmd in BUILD_CMDS:
         block(f"'{cmd}' runs project code or tools, so read-only agents can't run it; "
@@ -337,8 +413,12 @@ def check_segment(seg, cwd):
             block(f"'npm {sub}' is not a read-only npm command (allowed: {sorted(NPM_READ)})")
         return
     if cmd == "cloc" and "cloc" in OPTS.extra_cmd:
-        if any(a.startswith(("--out", "--report-file", "--sql", "--write-lang-def", "--write-")) for a in args):
-            block("cloc options that write files")
+        for a in args:
+            if a.startswith("-") and a not in CLOC_FLAGS and a.split("=")[0] not in CLOC_VALUED:
+                block(f"cloc option '{a}' is not allowed; allowed: {' '.join(sorted(CLOC_FLAGS))}, "
+                      f"and with =VALUE: {' '.join(sorted(CLOC_VALUED))}")
+            if a.split("=")[0] in CLOC_VALUED and "=" not in a:
+                block(f"give cloc's {a} its value with '=': {a}=VALUE")
         return
     if cmd == "xargs":
         # Only allow xargs to run a command that is itself read-only (e.g. `xargs wc -l`).
@@ -346,6 +426,8 @@ def check_segment(seg, cwd):
         for i, a in enumerate(args):
             if skip:
                 skip = False
+            elif a.startswith(("-a", "--arg-file")):
+                block("xargs -a/--arg-file reads file names from a file; " + XARGS_HINT)
             elif a in ("-n", "-I", "-L", "-P", "-d", "-E", "-s"):
                 skip = True
             elif a.startswith("-"):
@@ -376,8 +458,10 @@ def check_segment(seg, cwd):
         return
     if cmd == "tee":
         files = [a for a in args if not a.startswith("-")]
-        if not files or not all(in_allowed(f, cwd) for f in files):
-            block("tee outside the allowed write directories")
+        if not files:
+            block("tee needs a file in an allowed write directory")
+        for f in files:
+            check_write(f, cwd)
         return
     if cmd == "mkdir":
         dirs = [a for a in args if not a.startswith("-")]
@@ -398,8 +482,93 @@ def check_segment(seg, cwd):
     block(f"'{cmd}' is not on this agent's allowed command list")
 
 
+def seg_words(seg):
+    """The words of a pipeline stage without its redirects, or None if it can't be parsed."""
+    seg = re.sub(r"\d?>>?&?\s*[^\s;&|]+", " ", seg)
+    try:
+        return shlex.split(seg)
+    except ValueError:
+        return None
+
+
+def short_flags(args):
+    """The letters of every single-dash option cluster in args."""
+    return {c for a in args if re.fullmatch(r"-[A-Za-z]+", a) for c in a[1:]}
+
+
+def check_xargs_source(words, xargs_args):
+    """The first stage of a pipeline that ends in xargs must print only names of files in the repo."""
+    if words[:2] == ["git", "ls-files"]:
+        if any(a.startswith("-") and a not in GIT_LS_FILES_OPTS for a in words[2:]):
+            block(f"git ls-files feeding xargs may use only {sorted(GIT_LS_FILES_OPTS)} (no --others or "
+                  f"--format: they list files an agent wrote or print any text); {XARGS_HINT}")
+        return
+    if words[:2] == ["git", "grep"]:
+        rest, skip = words[2:], False
+        for a in rest:
+            if skip:
+                skip = False
+            elif a in ("-e", "--regexp"):
+                skip = True
+            elif a.startswith("-") and a not in GIT_GREP_OPTS \
+                    and not re.fullmatch(r"-[lLiwEFPzIv]+", a):
+                block(f"git grep option '{a}' isn't allowed when feeding xargs; {XARGS_HINT}")
+        if not (GIT_GREP_NAME_OPTS & set(rest) or short_flags(rest) & {"l", "L"}):
+            block(f"git grep feeding xargs must print file names only (-l, -L or --name-only); {XARGS_HINT}")
+        return
+    if words[:1] == ["find"]:
+        if "-print0" not in words or not {"-0", "--null"} & set(xargs_args) \
+                or FIND_OUTPUT_ACTIONS & set(words):
+            block("find feeding xargs must end with -print0 (and no other output action), and xargs must "
+                  "use -0, so a file name with spaces can't become a second path; " + XARGS_HINT)
+        return
+    block(f"'{shlex.join(words)}' can't feed xargs; " + XARGS_HINT)
+
+
+def check_xargs_filter(words):
+    cmd, args = words[0], words[1:]
+    if cmd in ("head", "tail", "uniq") or (cmd == "sort" and "-o" not in args):
+        return  # their own rules (OPT_RULES, READ_CMDS) still apply in check_segment
+    if cmd in ("grep", "egrep"):
+        rest, skip = [], False
+        for a in args:
+            if skip:
+                skip = False
+            elif a in ("-e", "--regexp"):
+                skip = True
+            elif a.startswith("-") and not re.fullmatch(r"-[ivwEFx]+", a):
+                block(f"grep between a file list and xargs may only select lines (-i -v -w -E -F -x -e), "
+                      f"not '{a}'; {XARGS_HINT}")
+        return
+    block(f"'{cmd}' between a file list and xargs could change the file names; " + XARGS_HINT)
+
+
+def check_xargs_pipelines(command):
+    """xargs takes file names from stdin, which check_segment can't see (F4). So check each
+    pipeline as a whole: xargs must not come first, read a file (< or a heredoc), or follow a
+    command other than an allowed file-list source and line filters."""
+    for pipeline in re.split(r"&&|\|\||;|\n|(?<![<>|])&", command):
+        stages = re.split(r"\|&?", pipeline)
+        for i, stage in enumerate(stages):
+            words = seg_words(stage)
+            if not words or words[0] != "xargs":
+                continue
+            if i == 0 or re.search(r"(?<![<>])<", stage):
+                block("xargs must read file names from a pipe, not from the terminal, a file or a heredoc; "
+                      + XARGS_HINT)
+            source = seg_words(stages[0])
+            if not source:
+                block("could not parse the command feeding xargs")
+            check_xargs_source(source, words[1:])
+            for mid in stages[1:i]:
+                mid_words = seg_words(mid)
+                if not mid_words:
+                    block("could not parse a command between the file list and xargs")
+                check_xargs_filter(mid_words)
+
+
 def main():
-    global OPTS, READ_GUARD
+    global OPTS, READ_GUARD, WRITE_GUARD, SESSION
     ap = argparse.ArgumentParser()
     ap.add_argument("--write-dir", action="append", default=[])
     ap.add_argument("--extra-cmd", action="append", default=[])
@@ -409,6 +578,10 @@ def main():
         "read_path_guard", os.path.join(os.path.dirname(os.path.abspath(__file__)), "read-path-guard.py"))
     READ_GUARD = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(READ_GUARD)
+    spec = importlib.util.spec_from_file_location(
+        "write_path_guard", os.path.join(os.path.dirname(os.path.abspath(__file__)), "write-path-guard.py"))
+    WRITE_GUARD = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(WRITE_GUARD)
     try:
         data = json.load(sys.stdin)
     except json.JSONDecodeError:
@@ -418,9 +591,11 @@ def main():
     if not isinstance(command, str):
         block("hook input has no command string")
     cwd = data.get("cwd") or os.getcwd()
+    SESSION = data.get("session_id") if isinstance(data.get("session_id"), str) else ""
     command = strip_heredocs(command)
     if re.search(r"&>|>\||<>", command):
         block("'&>', '>|' and '<>' redirections are not allowed")
+    check_xargs_pipelines(command)
     # A single & (background) separates commands too, except in fd merges like 2>&1 or <&0.
     for seg in re.split(r"&&|\|\||;|\||\n|(?<![<>])&", command):
         check_segment(seg, cwd)

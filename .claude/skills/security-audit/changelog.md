@@ -2,6 +2,13 @@
 
 Newest first. Each branch adds one entry covering its changes compared with main. Entries are never edited once they reach main.
 
+## 1.0.1 · 2026-12-24 · api-footprint-prototypes
+<!-- skill-hash: 86b0dbb6b929b8956e101eacc914a7562a0c412b -->
+
+### Changed
+
+- `references/probes.jsonl` has 12 more probe cases, from the 23 December 2026 audit's extra cases: heredoc delimiters, npm option values, cloc `--vcs`, reads through `xargs`, `echo` and `git blame`, `restricted-documents/` in any letter case, changes to existing documents, and `..` after a glob wildcard.
+
 ## 1.0.0 · 2026-12-23 · api-footprint-prototypes
 <!-- skill-hash: 676c8f0e4dc8371cd8f0988df98b2e69de80940b -->
 

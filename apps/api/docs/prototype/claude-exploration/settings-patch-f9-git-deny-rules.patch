@@ -1,0 +1,42 @@
+Security audit 2026-12-23, finding F9: git deny rules that an option before the subcommand gets past
+
+Adds 3 deny rules to .claude/settings.json, so that git commands with a global option
+before the subcommand (git -C . push, git --no-pager commit, git -C . config ...) are
+denied as the plain forms already are. Claude Code matches a Bash rule against the whole
+command, and doesn't strip git's own options, so "Bash(git push *)" doesn't match
+"git -C . push" ("Configure permissions", What a Bash rule doesn't match,
+https://code.claude.com/docs/en/permissions).
+
+- "Bash(git -* commit*)" and "Bash(git -* push*)": any git command that starts with an
+  option and later says commit or push. Side effect: a read such as
+  "git --no-pager log --grep commit" is denied too.
+- "Bash(git -* config *)": any git config command after a global option, read or write.
+
+Not changed: "Bash(git config *gpgsign*)" also denies the read "git config --get
+commit.gpgsign". Narrowing it to writes only would mean listing every write form
+(a value, --unset, --replace-all, git config set/unset, --edit), and missing one would
+let signing be turned off, so it stays broad on purpose.
+
+The docs say a deny rule "isn't a security boundary around the program". Wrappers that
+Claude Code doesn't strip (env, for example) still get past these rules; the sandbox
+(no GnuPG or SSH keys, network to registry.npmjs.org only) remains the backstop.
+
+Apply from the repo root:
+  git apply --check apps/api/docs/prototype/claude-exploration/settings-patch-f9-git-deny-rules.patch
+  git apply apps/api/docs/prototype/claude-exploration/settings-patch-f9-git-deny-rules.patch
+
+diff --git a/.claude/settings.json b/.claude/settings.json
+--- a/.claude/settings.json
++++ b/.claude/settings.json
+@@ -13,7 +13,10 @@
+       "Bash(git config *gpgsign*)",
+       "Bash(git config *gpg.*)",
+       "Bash(git config *signingkey*)",
+-      "Bash(git push *)"
++      "Bash(git push *)",
++      "Bash(git -* commit*)",
++      "Bash(git -* push*)",
++      "Bash(git -* config *)"
+     ]
+   },
+   "sandbox": {

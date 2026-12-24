@@ -2,7 +2,7 @@
 name: security-audit
 description: Audit this repo's Claude Code setup (.claude/ agents, skills, hooks, settings, plus ~/.claude/settings.json) for security and safety. Reads every file, probes each hook with crafted tool calls (with the user's approval), and writes a findings report with a phased remediation plan and regressions since the last audit. Report only; never fixes anything.
 disable-model-invocation: true
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Security audit of the Claude Code setup

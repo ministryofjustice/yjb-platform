@@ -62,6 +62,12 @@ def main():
     elif tool in ("Grep", "Glob"):
         base = tool_input.get("path") or "."
         pattern = tool_input.get("pattern" if tool == "Glob" else "glob")
+        # Only the part before the first wildcard is resolved below, so a '..' after it (**/../../x),
+        # or an absolute or home path inside braces ({/etc,x}/*), would climb out unseen (F8).
+        if isinstance(pattern, str) and (re.search(r"(^|[/\\{,])\.\.($|[/\\},])", pattern)
+                                         or re.search(r"[{,][/~$]", pattern)):
+            block(f"the {tool} pattern '{pattern}' climbs out with '..' or names an absolute path inside "
+                  "braces; give the folder as the path instead")
         paths = [base] + ([os.path.join(base, glob_base(pattern))] if isinstance(base, str) and pattern else [])
     else:
         block(f"unexpected tool '{tool}'")

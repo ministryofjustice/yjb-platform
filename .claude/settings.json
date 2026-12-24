@@ -13,7 +13,10 @@
       "Bash(git config *gpgsign*)",
       "Bash(git config *gpg.*)",
       "Bash(git config *signingkey*)",
-      "Bash(git push *)"
+      "Bash(git push *)",
+      "Bash(git -* commit*)",
+      "Bash(git -* push*)",
+      "Bash(git -* config *)"
     ]
   },
   "sandbox": {
